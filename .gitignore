@@ -1,0 +1,15 @@
+.DS_Store
+*~
+Thumbs.db
+
+.build/
+.swiftpm/
+.benchmarks/
+DerivedData/
+Package.resolved
+
+*.pdf
+
+
+# SwiftLint Remote Config Cache
+.swiftlint/RemoteConfigCache

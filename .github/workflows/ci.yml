@@ -1,0 +1,230 @@
+name: CI
+
+# Each swift-issue-*/ folder runs by itself on each platform,
+# so one issue's crash or red leg can't hide or cancel another's. A test wraps
+# its bug in withKnownIssue, so a leg going red means the bug stopped firing or
+# changed. The Monday sweep and a manual run add Linux nightly, which is what
+# detects upstream fixes; the sweep runs every issue. A push runs only the issues it changed. There is
+# no ci-ok: one red issue is evidence, not a broken repository.
+#
+# SWIFT_VERSION and XCODE_VERSION below are the release toolchains the legs run.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "One swift-issue-* folder to run. Empty runs every issue."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+env:
+  SWIFT_VERSION: "6.4.2"
+  XCODE_VERSION: "27.2"
+
+jobs:
+  layout:
+    name: Folder layout
+    runs-on: ubuntu-latest
+    container: swift:6.4.2-noble
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install gh
+        run: apt-get update -qq && apt-get install -y -qq gh > /dev/null
+      - name: Build issue-check
+        run: swift build --package-path Tooling --product issue-check
+      - name: Check every folder's layout
+        run: Tooling/.build/debug/issue-check --layout --repo "$GITHUB_REPOSITORY"
+
+  plan:
+    name: Choose issues
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      issues: ${{ steps.choose.outputs.issues }}
+    steps:
+      - uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Choose issues
+        id: choose
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ONE: ${{ inputs.issue }}
+        run: |
+          set -euo pipefail
+          all="$(ls -d swift-issue-*/ | sed 's:/$::' | sort)"
+          case "$EVENT" in
+            schedule) chosen="$all" ;;
+            workflow_dispatch) if [ -n "$ONE" ]; then chosen="$ONE"; else chosen="$all"; fi ;;
+            *)
+              from="${BASE:-$BEFORE}"
+              if [ -z "$from" ] || ! git cat-file -e "$from^{commit}" 2>/dev/null; then
+                changed=".github/workflows/ci.yml"
+              else
+                changed="$(git diff --name-only "$from" "$GITHUB_SHA")"
+              fi
+              if grep -qxE 'Package\.swift|\.github/workflows/ci\.yml' <<< "$changed"; then
+                chosen="$all"
+              else
+                chosen="$(comm -12 <(grep -oE '^swift-issue-[^/]+' <<< "$changed" | sort -u || true) <(sort <<< "$all"))"
+              fi
+              ;;
+          esac
+          issues="$(printf '%s\n' "$chosen" | jq -Rsc 'split("\n") | map(select(length > 0))')"
+          echo "issues=$issues" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Issues chosen: $(jq length <<< "$issues") of $(grep -c . <<< "$all")"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  linux:
+    name: ${{ matrix.issue }} · Linux · release
+    needs: plan
+    if: ${{ needs.plan.outputs.issues != '[]' }}
+    runs-on: ubuntu-latest
+    container: swift:6.4.2-noble
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        issue: ${{ fromJson(needs.plan.outputs.issues) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        shell: bash
+        env:
+          ISSUE: ${{ matrix.issue }}
+        run: |
+          swift --version
+          swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests"
+
+  nightly:
+    name: ${{ matrix.issue }} · Linux · nightly
+    needs: plan
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.issues != '[]' }}
+    runs-on: ubuntu-latest
+    container: swiftlang/swift:nightly-main-noble
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        issue: ${{ fromJson(needs.plan.outputs.issues) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        shell: bash
+        env:
+          ISSUE: ${{ matrix.issue }}
+        run: |
+          swift --version
+          # Same configuration as the release leg, so a red nightly leg differs from it only in the toolchain.
+          swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests"
+
+  macos:
+    name: ${{ matrix.issue }} · macOS
+    needs: plan
+    if: ${{ needs.plan.outputs.issues != '[]' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # The organization's macOS runners are shared: leave room for the rest of it.
+      max-parallel: 2
+      matrix:
+        issue: ${{ fromJson(needs.plan.outputs.issues) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo xcode-select -s "/Applications/Xcode_${{ env.XCODE_VERSION }}.app"
+      # The SwiftLint records measure SwiftLint itself: a pinned portable release,
+      # checked against its digest.
+      - name: Install SwiftLint 0.65.1
+        if: ${{ startsWith(matrix.issue, 'swift-issue-swiftlint-') }}
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" https://github.com/realm/SwiftLint/releases/download/0.65.1/portable_swiftlint.zip
+          echo "c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0  $RUNNER_TEMP/swiftlint.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/swiftlint.zip" swiftlint -d "$RUNNER_TEMP/swiftlint"
+          echo "52112ece2dfa99c2442a1367f9a365d43784714cf224c3675bf8bc2f18ebd7c8  $RUNNER_TEMP/swiftlint/swiftlint" | shasum -a 256 -c
+          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
+      - name: Test
+        shell: bash
+        env:
+          ISSUE: ${{ matrix.issue }}
+        run: |
+          swift --version
+          swift test --filter "$(tr - _ <<< "$ISSUE")_Tests"
+
+  windows:
+    name: ${{ matrix.issue }} · Windows
+    needs: plan
+    if: ${{ needs.plan.outputs.issues != '[]' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        issue: ${{ fromJson(needs.plan.outputs.issues) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
+        with:
+          swift-version: ${{ env.SWIFT_VERSION }}
+          # As in the shared workflow: the cached snapshot crashes SwiftPM on Windows.
+          cache-snapshot: false
+      - name: Test
+        shell: bash
+        env:
+          ISSUE: ${{ matrix.issue }}
+        run: |
+          swift --version
+          filter="$(tr - _ <<< "$ISSUE")_Tests"
+          # As in the shared workflow: SwiftPM itself sometimes dies right after
+          # resolution (rule-codes/.github#658), so these two codes retry once.
+          status=0
+          swift test --filter "$filter" --build-system native --scratch-path C:/b || status=$?
+          if [ "$status" -eq 139 ] || [ "$status" -eq 132 ]; then
+            echo "::warning::swift test itself crashed (exit $status); retrying once."
+            status=0
+            swift test --filter "$filter" --build-system native --scratch-path C:/b || status=$?
+          fi
+          exit "$status"
