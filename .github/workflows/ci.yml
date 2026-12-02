@@ -7,7 +7,8 @@ name: CI
 # detects upstream fixes; the sweep runs every issue. A push runs only the issues it changed. There is
 # no ci-ok: one red issue is evidence, not a broken repository.
 #
-# SWIFT_VERSION and XCODE_VERSION below are the release toolchains the legs run.
+# SWIFT_VERSION and XCODE_VERSION below are the release toolchains the legs run:
+# the latest 6.4 release on Linux and Windows, and that Xcode's Swift on macOS.
 
 on:
   push:
@@ -33,7 +34,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
-  SWIFT_VERSION: "6.4.2"
+  SWIFT_VERSION: "6.4"
   XCODE_VERSION: "27.2"
 
 jobs:
@@ -111,7 +112,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.issues != '[]' }}
     runs-on: ubuntu-latest
-    container: swift:6.4.2-noble
+    # The latest 6.4 release, as SWIFT_VERSION above (a container image cannot read env).
+    container: swift:6.4
     timeout-minutes: 45
     strategy:
       fail-fast: false
