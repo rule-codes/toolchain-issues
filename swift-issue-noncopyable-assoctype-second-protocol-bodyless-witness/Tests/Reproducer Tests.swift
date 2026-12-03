@@ -52,7 +52,8 @@ import Testing
 // consumer module compiles cleanly under `-sil-verify-all`. NOT fixed on any
 // tested toolchain (2026-07-30: 6.3.3-RELEASE, Apple Swift 6.4,
 // 6.4.x-snapshot-2026-07-23 and main-snapshot-2026-07-11 all abort), so
-// `when:` is `{ true }`.
+// It no longer fires on main (6.5-dev, 2026-12-03), so `when:` limits it
+// to the toolchains before 6.5.
 
 @Suite
 struct NoncopyableAssoctypeSecondProtocolBodylessWitnessReproducer {
@@ -163,11 +164,11 @@ struct NoncopyableAssoctypeSecondProtocolBodylessWitnessReproducer {
             verification runs
             """,
             { #expect(fired == false) },
-            // `when: { true }`, NOT `{ fired }`: the `guard let fired … else { return }`
+            // `when:` names toolchains, NOT `{ fired }`: the `guard let fired … else { return }`
             // above already skips unreachable / N-A platforms, so known-issue matching
             // must stay ACTIVE when the bug stops firing — that is what flips the leg
             // RED on an upstream fix.
-            when: { true }
+            when: { isBeforeFix() }
         )
     }
 }
@@ -194,3 +195,14 @@ struct NoncopyableAssoctypeSecondProtocolBodylessWitnessReproducer {
     }
 
 #endif
+
+/// On main this bug no longer fires (Swift 6.5-dev c412717f61b, CI run 46988366969 of
+/// 3 December 2026). It stays a known issue on the toolchains before 6.5, so the release
+/// legs keep the evidence and the nightly leg turns red if the bug comes back.
+func isBeforeFix() -> Bool {
+    #if compiler(>=6.5)
+        return false
+    #else
+        return true
+    #endif
+}

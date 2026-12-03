@@ -17,8 +17,10 @@ struct Reproducer {
 
     /// The bug, part one: the unspecialized `A<T>: Actor` table holds a deleted-method stub.
     static let marker = #"@"$e1R1ACyxGScAAAWP" = linkonce_odr hidden constant [2 x ptr] [ptr null, ptr @swift_deletedMethodError]"#
-    /// The bug, part two, and what shows the hop was emitted: the executor is loaded from that table.
-    static let table = #"ptr @"$e1R1ACyxGScAAAWP", i32 1)"#
+    /// The bug, part two, and what shows the hop was emitted: the executor is loaded from the
+    /// table's second entry. LLVM spells that address `(ptr, …, i32 1)` up to 6.4 and
+    /// `(i8, …, i64 8)` on main (6.5-dev, 2026-12-03).
+    static let tables = [#"ptr @"$e1R1ACyxGScAAAWP", i32 1)"#, #"(i8, ptr @"$e1R1ACyxGScAAAWP", i64 8)"#]
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         /// The Embedded target for this host.
@@ -83,7 +85,7 @@ struct Reproducer {
                 Issue.record("swiftc emitted no hop (no swift_task_switch); the reproduction no longer tests the bug")
                 return nil
             }
-            return .tested(fired: result.output.contains(marker) && result.output.contains(table))
+            return .tested(fired: result.output.contains(marker) && tables.contains(where: result.output.contains))
         }
 
         /// The launcher for a tool: the executable on PATH, or on macOS `xcrun <name>`.

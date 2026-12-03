@@ -59,6 +59,8 @@ import Testing
                 "SwiftPM: a trait requested on a dependency no target uses requires the dependency it guards, which is never resolved"
             ) {
                 #expect(!fired)
+            } when: {
+                isBeforeFix()
             }
         }
     }
@@ -95,3 +97,14 @@ import Testing
         #endif
     }
 #endif
+
+/// On main this bug no longer fires (Swift 6.5-dev c412717f61b, CI run 46988366969 of
+/// 3 December 2026). It stays a known issue on the toolchains before 6.5, so the release
+/// legs keep the evidence and the nightly leg turns red if the bug comes back.
+func isBeforeFix() -> Bool {
+    #if compiler(>=6.5)
+        return false
+    #else
+        return true
+    #endif
+}

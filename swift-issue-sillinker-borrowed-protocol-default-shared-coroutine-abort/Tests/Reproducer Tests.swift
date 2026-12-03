@@ -31,7 +31,8 @@ import Testing
 //   Apple Swift 6.4 (Xcode) ................................. abort, MandatorySILLinker
 //   6.4.x-snapshot-2026-07-23 (+assertions) ................. abort, earlier: SIL verifier
 //   main-snapshot-2026-07-11 (+assertions) .................. abort, earlier: SIL verifier
-// NOT fixed on any tested toolchain, and NOT architecture-dependent. The two
+// NOT architecture-dependent. It no longer fires on main (6.5-dev, 2026-12-03),
+// so `when:` limits it to the toolchains before 6.5. The two
 // assertions-enabled snapshots catch the same malformed function earlier, during
 // ASTLoweringRequest, with the clearer message
 // `public/package/shared function must have a body` naming
@@ -139,12 +140,12 @@ struct SILLinkerBorrowedProtocolDefaultSharedCoroutineAbortReproducer {
             protocol requirement defaulted in the defining module's extension
             """,
             { #expect(fired == false) },
-            // `when: { true }`, NOT `{ fired }`: the `guard let fired … else { return }`
+            // `when:` names toolchains, NOT `{ fired }`: the `guard let fired … else { return }`
             // above already skips unreachable / N-A platforms, so known-issue matching
             // must stay ACTIVE when the bug stops firing — that is what flips the leg
             // RED on an upstream fix. `{ fired }` disables matching on a fix, leaves the
             // body passing, and stays GREEN forever.
-            when: { true }
+            when: { isBeforeFix() }
         )
     }
 }
@@ -171,3 +172,14 @@ struct SILLinkerBorrowedProtocolDefaultSharedCoroutineAbortReproducer {
     }
 
 #endif
+
+/// On main this bug no longer fires (Swift 6.5-dev c412717f61b, CI run 46988366969 of
+/// 3 December 2026). It stays a known issue on the toolchains before 6.5, so the release
+/// legs keep the evidence and the nightly leg turns red if the bug comes back.
+func isBeforeFix() -> Bool {
+    #if compiler(>=6.5)
+        return false
+    #else
+        return true
+    #endif
+}

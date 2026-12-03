@@ -127,7 +127,7 @@ struct Reproducer {
                 // The one stated exception: without an Embedded standard library there is nothing to test.
                 print("not applicable: \(reason)")
             case .tested(let fired):
-                withKnownIssue("rule-codes/toolchain-issues#40") { #expect(fired == false) }
+                withKnownIssue("rule-codes/toolchain-issues#40") { #expect(fired == false) } when: { isBeforeFix() }
             }
         }
     #else
@@ -135,5 +135,16 @@ struct Reproducer {
         func reproducer() {
             Issue.record("this platform can't launch a tool from a test")
         }
+    #endif
+}
+
+/// On main this bug no longer fires (Swift 6.5-dev c412717f61b, CI run 46988366969 of
+/// 3 December 2026). It stays a known issue on the toolchains before 6.5, so the release
+/// legs keep the evidence and the nightly leg turns red if the bug comes back.
+func isBeforeFix() -> Bool {
+    #if compiler(>=6.5)
+        return false
+    #else
+        return true
     #endif
 }

@@ -14,7 +14,7 @@ fputs("// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Pac
 fclose(file)
 
 func compiles(_ value: String) -> Bool {
-    let script = "X=\(value) swift package --cache-path cache -v dump-package 2>&1 | grep -q -- -manifest"
+    let script = "X=\(value) swift package --cache-path cache -v dump-package 2>&1 | grep -- -manifest > /dev/null"
     var pid: pid_t = 0
     var status: Int32 = 0
     posix_spawn(&pid, "/bin/sh", nil, nil, ["/bin/sh", "-c", script].map { strdup($0) } + [nil], environ)
