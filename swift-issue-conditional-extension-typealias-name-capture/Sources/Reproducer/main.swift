@@ -5,7 +5,7 @@
 // swiftlang/swift#89684 — standalone exit-code reproducer.
 //
 // The bug is a REJECTS-VALID defect: `swiftc -typecheck` on `Reject.swift.txt`
-// emits a bogus `type 'Substrate' does not conform to protocol 'P'` at a
+// emits a bogus `type 'T' does not conform to protocol 'P'` at a
 // stored-property annotation that never asked for the conditionally-available
 // member. Source the compiler wrongly rejects cannot be a normal SwiftPM
 // compiled target without breaking the whole package build while the bug
@@ -69,9 +69,9 @@
     try? FileManager.default.removeItem(at: swiftCopy)
 
     // The bug's signature: the conditionally-available member's `where` condition,
-    // evaluated against the OPEN generic argument `Substrate`, surfaces as a bogus
+    // evaluated against the OPEN generic argument `T`, surfaces as a bogus
     // conformance error at the `var` annotation in the declaring context.
-    let bugFired = errText.contains("error: type 'Substrate' does not conform to protocol 'P'")
+    let bugFired = errText.contains("error: type 'T' does not conform to protocol 'P'")
 
     if bugFired {
         FileHandle.standardError.write(

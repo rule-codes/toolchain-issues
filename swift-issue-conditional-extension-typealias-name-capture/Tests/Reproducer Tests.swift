@@ -4,7 +4,7 @@ import Testing
     import Foundation
 #endif
 
-// swiftlang/swift#89684 — bogus `type 'Substrate' does not conform to
+// swiftlang/swift#89684 — bogus `type 'T' does not conform to
 // protocol 'P'` when a conditional extension declares a typealias named after
 // an enclosing type's generic parameter.
 //
@@ -84,7 +84,7 @@ struct ConditionalExtensionTypealiasNameCaptureReproducer {
                 ) ?? ""
             process.waitUntilExit()
 
-            if errText.contains("error: type 'Substrate' does not conform to protocol 'P'") {
+            if errText.contains("error: type 'T' does not conform to protocol 'P'") {
                 return true  // the bogus rejection — the bug's signature
             }
             if process.terminationStatus == 0 {
