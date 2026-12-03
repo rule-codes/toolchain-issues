@@ -14,14 +14,11 @@ import Testing
 // (swiftlang-6.4.0.27.1) — verified 2026-07-30; no known-good toolchain has
 // been checked yet, so this is NOT confirmed as a regression.
 //
-// The identical body as a plain top-level `func` (not a closure literal) is
-// instead correctly REJECTED at typecheck ("cannot be captured by an
-// escaping closure since it is a borrowed parameter") — a distinct, correct
-// diagnostic. The escaping-closure-capture check that fires for a `func`'s
-// borrowing parameter does not fire when the parameter belongs to a closure
-// literal, and the malformed capture reaches SILGen instead of being
-// rejected. See Crash.swift.txt for the full load-bearing/not-load-bearing
-// ingredient breakdown.
+// The cause is the closure parameter's implicit ownership: written as
+// `(x: borrowing X) in`, the capture is correctly REJECTED at typecheck
+// ("cannot be captured by an escaping closure since it is a borrowed
+// parameter"); written as `x in`, borrowed only through the closure's type,
+// the malformed capture reaches SILGen (swiftlang/swift#93364).
 //
 // WHY A SUBPROCESS HARNESS
 // ------------------------

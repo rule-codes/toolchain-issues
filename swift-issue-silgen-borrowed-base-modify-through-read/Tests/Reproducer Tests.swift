@@ -47,7 +47,7 @@ struct Reproducer {
                 Issue.record("no swiftc to run")
                 return nil
             }
-            let result = run(launcher, ["-swift-version", "6", "-parse-as-library", "-enable-experimental-feature", "Lifetimes", "-emit-sil", "repro.swift", "-o", "repro.o"], in: work, seconds: 600)
+            let result = run(launcher, ["-c", "repro.swift", "-o", "repro.o"], in: work, seconds: 600)
             if result.timedOut {
                 Issue.record("swiftc ran past its time limit")
                 return nil

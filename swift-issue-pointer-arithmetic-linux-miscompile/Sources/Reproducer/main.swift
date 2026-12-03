@@ -11,10 +11,11 @@
 #endif
 
 enum M {
-    static func load() -> Int {
+    static func run() {
         var a = [0, 1, 2]
-        return unsafe a.withUnsafeMutableBufferPointer { unsafe ($0.baseAddress! + 2 - 1).pointee }
+        let x = a.withUnsafeMutableBufferPointer { unsafe ($0.baseAddress! + 2 - 1).pointee }
+        exit(x == 1 ? 0 : 1)
     }
 }
 
-exit(M.load() == 1 ? 0 : 1)
+M.run()
