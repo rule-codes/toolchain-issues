@@ -5,15 +5,14 @@ import Testing
 #endif
 
 // With CopyToBorrowOptimization, a client built with -O against a library built
-// with -O -wmo reads an actor's `state` as `.running` after an awaited call set
-// it to `.shuttingDown`. The two modules need their own flags, so they are built
-// and run OUT OF PROCESS.
+// with -O -wmo borrows a class field of a ~Copyable struct instead of copying it,
+// then passes the struct to a consuming method. The class instance is freed while
+// the client still uses it, and its deinit flag shows that. The two modules need
+// their own flags, so they are built and run OUT OF PROCESS.
 //
-// The client loops 100 times and the probe runs it `runs` times: the bug was
-// recorded as flaky (about 50 of 100 on 6.3.1). On 6.4.2 it is wrong 100 of 100.
-//
-// Seen on macOS only (6.3, 6.3.1, 6.4.2), so `when:` is macOS. The test stays
-// green while the stale read happens and flips red once it stops.
+// Fixed on main (swiftlang/swift#94112); on 6.4.3 it fires on Linux as well as
+// macOS, so `when:` is every toolchain before 6.5. The test stays green while the
+// early release happens and flips red once it stops.
 
 // swiftlint:disable no_try_optional
 
@@ -111,10 +110,10 @@ struct CopyToBorrowCrossModuleActorStateMiscompileReproducer {
         guard let fired = Self.bugFires() else { return }
 
         withKnownIssue(
-            "CopyToBorrowOptimization: client reads stale actor state from a -O -wmo library",
+            "CopyToBorrowOptimization: a -O client frees a class field of a -O -wmo library's ~Copyable struct while still using it",
             { #expect(fired == false) },
             when: {
-                #if os(macOS)
+                #if compiler(<6.5)
                     true
                 #else
                     false

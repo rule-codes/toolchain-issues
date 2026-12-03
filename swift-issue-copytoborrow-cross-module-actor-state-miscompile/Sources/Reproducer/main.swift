@@ -2,20 +2,18 @@
 // best-effort cleanup or staging checks are handled via guard/defer control
 // flow, not silently swallowed, so the optional-chaining form is the correct idiom here.
 // swiftlint:disable no_try_optional
-// CopyToBorrowOptimization cross-module actor-state miscompile — standalone exit-code probe.
+// CopyToBorrowOptimization cross-module early-release miscompile — standalone exit-code probe.
 //
 // The bug needs two modules built with specific flags: the library `BugLib` with
 // `-O -wmo` (so cross-module optimization serializes its bodies) and the client
 // with `-O`. SwiftPM cannot set those flags per target here, so this executable
 // builds both modules OUT OF PROCESS and runs the result.
 //
-// The client loops 100 times; each wrong result prints a "BUG (i)" line. The bug
-// was recorded as flaky (about 50 of 100 iterations on 6.3.1), so the probe runs
-// the client `runs` times and reports the bug if any run prints a BUG line. On
-// 6.4.2 (macOS arm64) every iteration of every run is wrong.
-//
+// The client prints a "BUG" line when a class instance it still uses was freed
+// early; the probe runs it `runs` times and reports the bug if any run prints one.
+
 // Exit code:
-//   1  — bug fired  (at least one iteration returned the stale actor state)
+//   1  — bug fired  (a run printed a BUG line)
 //   0  — bug absent (every run printed PASS with no BUG line) OR inconclusive
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin)
@@ -95,7 +93,7 @@
 
     if wrong > 0 {
         FileHandle.standardError.write(
-            Data("BUG FIRED: \(wrong) of \(runs * 100) iterations read stale actor state.\n".utf8)
+            Data("BUG FIRED: \(wrong) of \(runs) runs freed a class instance still in use.\n".utf8)
         )
         finish(1)
     } else if clean == runs {
