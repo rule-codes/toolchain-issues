@@ -4,15 +4,16 @@ import Testing
     import Foundation
 #endif
 
-// Cross-module rejects-valid: a conditional conformance to a protocol with
-// `associatedtype Element` leaks `Copyable` into the nested `~Copyable` type's
-// `Heap<Element>` stored property. The loose sources at ../Sources/Core and
-// ../Sources/Ring are NOT SwiftPM targets — Ring is rejected by design — so the
-// probe emits both modules out of process.
+// Rejects-valid: a conditional conformance `extension S.R: P where T: Copyable`
+// to a protocol with `associatedtype T`, the same name as the generic
+// parameter of the outer type `S<T: ~Copyable>`, leaks `Copyable` into the
+// public nested type `R`: its `UnsafePointer<T>` stored property is rejected.
+// The loose sources at ../Sources/Core and ../Sources/Ring are NOT SwiftPM
+// targets — Ring is rejected by design — so the probe emits both modules out
+// of process.
 //
-// The rejection fires on the -emit-module path (what `swift build` runs) on
-// 6.3.3-RELEASE and Apple Swift 6.4 (swiftlang-6.4.0.34.1); `-typecheck` alone
-// is clean, which is why the 2026-07-30 re-verification read it as fixed.
+// The rejection fires on the -emit-module path (what `swift build` runs);
+// `-typecheck` of these two files alone is clean.
 
 @Suite
 struct NoncopyableSequenceConformanceReproducer {
@@ -97,7 +98,7 @@ struct NoncopyableSequenceConformanceReproducer {
     func reproducer() {
         guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
         withKnownIssue(
-            "associatedtype Element conformance leaks Copyable into a nested ~Copyable type (swiftlang/swift#87448)",
+            "associatedtype T conformance leaks Copyable into a type nested in S<T: ~Copyable> (swiftlang/swift#89684)",
             { #expect(fired == false) },
             when: { true }
         )

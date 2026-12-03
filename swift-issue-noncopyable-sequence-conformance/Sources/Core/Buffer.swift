@@ -1,1 +1,1 @@
-public enum Buffer<Element: ~Copyable> {}
+public struct S<T: ~Copyable> {}

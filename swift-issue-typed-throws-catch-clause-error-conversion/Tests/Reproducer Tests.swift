@@ -4,14 +4,16 @@ import Testing
     import Foundation
 #endif
 
-// Throwing the ENCLOSING function's typed error from inside a `catch` clause
-// whose `do` block throws a DIFFERENT concrete error type crashes SILGen: the
-// `throw` is emitted against the do block's thrown type instead of the
-// function's.
+// A `do` block that throws one concrete error type, caught with a concrete-type
+// pattern (`catch let e as A`), inside a function that throws a DIFFERENT typed
+// error crashes SILGen: the catch dispatch's fall-through rethrow of the do
+// block's error is emitted against the function's thrown type, which needs a
+// conversion SILGen does not implement. No `throw` inside the catch is needed.
 //
-//   func make() throws(Inner) { throw .a }
-//   func g() throws(Outer) {
-//       do { try make() } catch let error as Inner { _ = error; throw Outer.x }
+//   struct A: Error {}
+//   struct B: Error {}
+//   func g() throws(B) {
+//       do throws(A) { throw A() } catch let e as A {}
 //   }
 //
 // Observed forms, all the same defect:
@@ -29,9 +31,10 @@ import Testing
 // The 6.5-dev diagnostic is the clearest statement of the defect and is treated
 // as FIRING: the program is still not compilable.
 //
-// Load-bearing: the enclosing function's `throws(Outer)` (an untyped `throws`
-// is clean) and a concrete-type catch pattern, `as Inner` or `is Inner` (a bare
-// `catch` is clean). NOT required: an initializer (a plain `func` crashes
+// Load-bearing: the enclosing function's `throws(B)` (an untyped `throws`, or
+// `throws(A)`, is clean) and a concrete-type catch pattern (a bare `catch` is
+// clean). On main only `catch let e as A` still fails; `catch is A` and
+// `catch _ as A` compile there. NOT required: an initializer (a plain `func` crashes
 // identically, though the instance it was found in is an `init`),
 // optimization (`-Onone` and `-O` behave identically), whole-module, or more
 // than one module.

@@ -1,8 +1,4 @@
 // swift-tools-version: 6.4
 import PackageDescription
 
-let package = Package(
-    name: "c",
-    products: [.library(name: "C", targets: ["C"])],
-    targets: [.target(name: "C")]
-)
+let package = Package(name: "c")

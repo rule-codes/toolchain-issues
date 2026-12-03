@@ -12,7 +12,7 @@ import Testing
 @Suite
 struct Reproducer {
 
-    static let markers: [String] = ["guard let: on actor in operation: false"]
+    static let markers: [String] = ["Incorrect actor executor assumption"]
 
     /// swiftc writes exactly the -o path, so on Windows the program must be named .exe.
     #if os(Windows)

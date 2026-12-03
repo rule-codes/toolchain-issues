@@ -4,15 +4,15 @@ import Testing
     import Foundation
 #endif
 
-// REJECTS-VALID: a `@_rawLayout` storage type generic over a `~Copyable`
-// element, extended in a module that imports the element-generic `Storage`
-// namespace and `Marker` protocol (whose `associatedtype Element: ~Copyable`
-// is load-bearing), is incorrectly rejected with "type 'Element' does not
-// conform to protocol 'Copyable'". Still fires on Apple Swift 6.4 (verified
-// 2026-07-30 via the two-invocation bare-swiftc probe). Module B fails
-// compilation by design, so the reduced sources are NOT live SwiftPM
-// targets; the probe drives them out of process, and `withKnownIssue` flips
-// RED the moment module B typechecks cleanly.
+// REJECTS-VALID: `S<T: ~Copyable>.R` refers to `T` in its body. Module B adds
+// `extension S.R: P {}`, where `P` (module A) has `associatedtype T`. That
+// extension carries the default `T: Copyable` requirement, and its inferred
+// type witness `R.T` captures the name `T` in R's body, so the body is
+// rejected with "type 'T' does not conform to protocol 'Copyable'" (the same
+// name capture as swiftlang/swift#89684). Module B fails compilation by
+// design, so the sources are NOT live SwiftPM targets; the probe drives them
+// out of process, and `withKnownIssue` flips RED the moment module B
+// typechecks cleanly.
 
 @Suite
 struct RawlayoutNoncopyableExtensionRejectionReproducer {
@@ -103,7 +103,7 @@ struct RawlayoutNoncopyableExtensionRejectionReproducer {
     func reproducer() {
         guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
         withKnownIssue(
-            "@_rawLayout ~Copyable extension rejects-valid: 'Element' does not conform to protocol 'Copyable'",
+            "conformance of a type nested in S<T: ~Copyable> captures T: 'T' does not conform to protocol 'Copyable' (swiftlang/swift#89684)",
             { #expect(fired == false) },
             when: { true }
         )

@@ -1,19 +1,42 @@
-import SwiftCompilerPlugin
-import SwiftSyntax
-import SwiftSyntaxMacros
-
-public struct T: ExtensionMacro {
-    public static func expansion(
-        of node: AttributeSyntax,
-        attachedTo declaration: some DeclGroupSyntax,
-        providingExtensionsOf type: some TypeSyntaxProtocol,
-        conformingTo protocols: [TypeSyntax],
-        in context: some MacroExpansionContext
-    ) throws -> [ExtensionDeclSyntax] {
-        [try ExtensionDeclSyntax("extension \(type.trimmed): Tbl {}")]
+// A macro plugin that speaks the compiler's plugin protocol directly (no swift-syntax).
+// `T` (extension) returns `extension S: B {}`.
+#if os(Windows)
+import ucrt
+func get(_ p: UnsafeMutableRawPointer, _ n: Int) -> Int { Int(_read(0, p, UInt32(n))) }
+func put(_ p: UnsafeRawPointer, _ n: Int) { _ = _write(1, p, UInt32(n)) }
+#elseif canImport(Darwin)
+import Darwin
+func get(_ p: UnsafeMutableRawPointer, _ n: Int) -> Int { read(0, p, n) }
+func put(_ p: UnsafeRawPointer, _ n: Int) { _ = write(1, p, n) }
+#else
+import Glibc
+func get(_ p: UnsafeMutableRawPointer, _ n: Int) -> Int { read(0, p, n) }
+func put(_ p: UnsafeRawPointer, _ n: Int) { _ = write(1, p, n) }
+#endif
+func take(_ n: Int) -> [UInt8]? {
+    var b = [UInt8](repeating: 0, count: n), i = 0
+    while i < n {
+        let r = b.withUnsafeMutableBytes { get($0.baseAddress! + i, n - i) }
+        if r <= 0 { return nil }
+        i += r
     }
+    return b
 }
-
-@main struct P: CompilerPlugin {
-    let providingMacros: [any Macro.Type] = [T.self]
+func send(_ s: String) {
+    var n = UInt64(s.utf8.count).littleEndian
+    withUnsafeBytes(of: &n) { put($0.baseAddress!, 8) }
+    Array(s.utf8).withUnsafeBytes { put($0.baseAddress!, $0.count) }
+}
+@main enum Plugin {
+    static func main() {
+        #if os(Windows)
+        _ = _setmode(0, _O_BINARY)
+        _ = _setmode(1, _O_BINARY)
+        #endif
+        while let h = take(8), let m = take(h.enumerated().reduce(0) { $0 | Int($1.1) << (8 * $1.0) }) {
+            send(String(decoding: m, as: UTF8.self).contains("getCapability")
+                ? #"{"getCapabilityResult":{"capability":{"protocolVersion":7}}}"#
+                : #"{"expandMacroResult":{"expandedSource":"extension S: B {}","diagnostics":[]}}"#)
+        }
+    }
 }

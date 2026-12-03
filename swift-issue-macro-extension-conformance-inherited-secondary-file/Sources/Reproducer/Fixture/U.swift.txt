@@ -1,1 +1,1 @@
-func probe() { _ = Record.outbox() }
+func f() { _ = S.g() }

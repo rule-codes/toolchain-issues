@@ -1,4 +1,3 @@
-struct S { var e: Int { get { 0 } nonmutating set {} } }
-struct R: ~Copyable { var s: S { mutating get { S() } } }
+struct R: ~Copyable { var s: Int { mutating get { 0 } } }
 class C { var r = R() }
-func g(c: C) { c.r.s.e = 1 }
+func g(c: C) { _ = c.r.s.bitWidth }

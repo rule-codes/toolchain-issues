@@ -1,1 +1,1 @@
-private typealias MoveArray<E: ~Copyable> = Array::Array<E>
+typealias X = Array::Array<Int>

@@ -1,5 +1,2 @@
-func typedThrowsAutoclosure<E: Error, T>(_ value: @autoclosure () throws(E) -> T) throws(E) -> T { try value() }
-func triggerBug() {
-    let r: Bool = typedThrowsAutoclosure(true)
-    _ = r
-}
+func f<E>(_ v: @autoclosure () throws(E) -> Bool) {}
+func h() { f(true) }

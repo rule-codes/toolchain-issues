@@ -4,7 +4,7 @@ import Testing
     import Foundation
 #endif
 
-// Reading a property-wrapped stored property of a `~Copyable` generic type crashes SILGen.
+// Reading a property-wrapped stored property whose wrapped value is `~Copyable` crashes SILGen.
 // The record is the issue named in ../ISSUE; the reproduction is
 // Sources/Reproducer/Repro.swift.txt, run out of process. A failure that carries none
 // of the record's markers is recorded, never skipped: the bug changed.

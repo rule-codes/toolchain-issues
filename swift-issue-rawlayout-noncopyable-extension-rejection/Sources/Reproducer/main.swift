@@ -2,19 +2,16 @@
 // best-effort cleanup or staging checks are handled via guard/defer control
 // flow, not silently swallowed, so the optional-chaining form is the correct idiom here.
 // swiftlint:disable no_try_optional
-// Standalone exit-code probe for the @_rawLayout ~Copyable extension
-// REJECTS-VALID defect.
+// Standalone exit-code probe for a ~Copyable rejects-valid defect.
 //
 // The reduced two-module sources live at
-// ../../Sources/ReproducerStorageNamespace/ (module A: the element-generic
-// `Storage` namespace and the `Marker` protocol with a `~Copyable`
-// associated type) and ../../Sources/ReproducerStorageInline/ (module B: the
-// `@_rawLayout` storage type whose extension is incorrectly rejected with
-// "type 'Element' does not conform to protocol 'Copyable'"). Module B fails
-// compilation by design, so neither module is a live SwiftPM target; this
-// probe drives both bare `swiftc` invocations out of process. Per the
-// entry's variable-isolation record the module split is the reported shape
-// but NOT required for the trigger.
+// ../../Sources/ReproducerStorageNamespace/ (module A: protocol `P` with
+// `associatedtype T`) and ../../Sources/ReproducerStorageInline/ (module B:
+// `S<T: ~Copyable>.R`, whose body refers to `T`, and `extension S.R: P {}`;
+// R's body is rejected with "type 'T' does not conform to protocol
+// 'Copyable'"). Module B fails compilation by design, so neither module is a
+// live SwiftPM target; this probe drives both bare `swiftc` invocations out
+// of process. The module split is NOT required for the trigger.
 //
 //   exit 1 — the bug FIRES (module B rejected with the Copyable diagnostic)
 //   exit 0 — module B compiled cleanly: the fix has landed — OR the probe
@@ -97,7 +94,7 @@
 
     if moduleB.stderr.contains("does not conform to protocol 'Copyable'") {
         FileHandle.standardError.write(
-            Data("BUG FIRES: the @_rawLayout extension is rejected.\n".utf8)
+            Data("BUG FIRES: the body of S.R is rejected.\n".utf8)
         )
         exit(1)
     }

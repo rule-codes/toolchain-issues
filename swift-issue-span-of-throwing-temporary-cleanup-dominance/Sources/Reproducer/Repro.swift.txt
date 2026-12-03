@@ -1,5 +1,2 @@
-func g() throws -> [UInt8] { [] }
-
-func h() throws -> Int {
-    try g().span.count
-}
+func g() throws -> [Int] { [] }
+func h() throws { _ = try g().span }

@@ -5,7 +5,7 @@ import Testing
 #endif
 
 // A conformance an extension macro adds isn't seen through protocol inheritance when the
-// extension that needs it is in a secondary file (fixed on main before 6.5). The record is
+// declaration that needs it is in a secondary file (fixed on main before 6.5). The record is
 // the issue named in ../ISSUE; the reproduction is the package in Sources/Reproducer/Fixture,
 // built out of process with `swift build`. A failure that carries none
 // of the record's markers is recorded, never skipped: the bug changed.
@@ -23,7 +23,7 @@ struct Reproducer {
         #endif
     }
 
-    static let markers: [String] = ["does not conform to protocol 'Src'"]
+    static let markers: [String] = ["does not conform to protocol 'A'"]
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         static func bugFires() -> Bool? {

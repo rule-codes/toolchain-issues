@@ -4,7 +4,7 @@ import Testing
     import Foundation
 #endif
 
-// A mutating call through a nonmutating `_modify` member whose base is a mutating `_read` yield asserts in SILGen (assertions builds).
+// A member access on the result of a `mutating get` of a ~Copyable value reached through a class's stored property asserts in SILGen (assertions builds).
 // The record is the issue named in ../ISSUE; the reproduction is
 // Sources/Reproducer/Repro.swift.txt, run out of process. A failure that carries none
 // of the record's markers is recorded, never skipped: the bug changed.

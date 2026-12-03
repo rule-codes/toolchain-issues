@@ -4,7 +4,7 @@ import Testing
     import Foundation
 #endif
 
-// swift-format's UseShorthandTypeNames rewrites `Array::Array<E>` to `[E]`, dropping the module selector.
+// swift-format's UseShorthandTypeNames rewrites `Array::Array<Int>` to `[Int]`, dropping the module selector.
 // The record is the issue named in ../ISSUE; the reproduction is
 // Sources/Reproducer/Repro.swift.txt, run out of process. A failure that carries none
 // of the record's markers is recorded, never skipped: the bug changed.
@@ -12,7 +12,7 @@ import Testing
 @Suite
 struct Reproducer {
 
-    static let markers: [String] = ["= [E]"]
+    static let markers: [String] = ["= [Int]"]
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         static func bugFires() -> Bool? {
@@ -41,7 +41,7 @@ struct Reproducer {
                 return nil
             }
             if markers.contains(where: result.output.contains) { return true }
-            if result.status == 0 && ["Array::Array<E>"].allSatisfy(result.output.contains) { return false }
+            if result.status == 0 && ["Array::Array<Int>"].allSatisfy(result.output.contains) { return false }
             Issue.record("swift-format failed without the record's markers (exit \(result.status)):\n\(result.output.suffix(3000))")
             return nil
         }

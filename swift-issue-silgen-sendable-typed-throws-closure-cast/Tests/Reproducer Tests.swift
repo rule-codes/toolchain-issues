@@ -4,10 +4,10 @@ import Testing
     import Foundation
 #endif
 
-// SILGen crashes (signal 5, `createInputFunctionArgument` under
-// `LoweredParamGenerator::claimNext`) emitting a typed-throws closure literal that
-// is cast inline with `as @Sendable (Int) throws(TestError) -> Int` and passed to
-// a generic `<V: Sendable>` parameter. `Crash.swift.txt` crashes the compiler, so
+// SILGen crashes (`createInputFunctionArgument` under
+// `LoweredParamGenerator::claimNext`) emitting a typed-throws closure literal with a
+// parameter that is passed to a generic `<V>` parameter. The `@Sendable` cast of the
+// original report is not needed. `Crash.swift.txt` crashes the compiler, so
 // it is compiled OUT OF PROCESS.
 //
 // Fires on 6.3.1 and 6.4.2 (macOS arm64) with no feature flags, at `-Onone`. SILGen
