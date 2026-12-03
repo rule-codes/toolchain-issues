@@ -6,8 +6,8 @@ import Testing
 
 // swiftlang/swift#93525 — an assertions-enabled `swift-frontend` aborts in
 // `RequirementMachine::verify` ("Term verification failed", GenericSignatureQueries.cpp:880)
-// while lowering an initializer that pins a `~Copyable` generic parameter to a nested
-// generic conditional conformer of a protocol with primary associated types.
+// while lowering a method whose `where T == N` pins a parameter constrained by a protocol
+// with a `~Copyable` primary associated type (`T: Q<F>`, `F: ~Copyable`).
 // `Crash.swift.txt` aborts the compiler, so it is compiled OUT OF PROCESS.
 //
 // Only assertions builds run this verification. Release toolchains (Xcode, swift.org
