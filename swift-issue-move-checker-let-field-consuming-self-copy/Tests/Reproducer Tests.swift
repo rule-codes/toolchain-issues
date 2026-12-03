@@ -5,9 +5,9 @@ import Testing
 #endif
 
 // The move checker reports "copy of noncopyable typed value. This is a compiler
-// bug." when a `consuming func` on a `~Copyable, ~Escapable` builder forwards its
-// `let`-bound `~Copyable` stored property into a sibling type's `consuming`
-// initializer. `Bug.swift.txt` does not compile on affected toolchains, so it is
+// bug." when a `consuming func` on a generic `~Copyable, ~Escapable` struct
+// consumes its `let`-bound stored property of the `~Copyable & ~Escapable`
+// generic type. `Bug.swift.txt` does not compile on affected toolchains, so it is
 // compiled OUT OF PROCESS.
 //
 // Fires on release toolchains (6.3.2, 6.4.2 on macOS arm64), so `when: { true }`:

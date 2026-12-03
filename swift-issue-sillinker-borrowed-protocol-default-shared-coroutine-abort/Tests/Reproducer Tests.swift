@@ -36,7 +36,7 @@ import Testing
 // assertions-enabled snapshots catch the same malformed function earlier, during
 // ASTLoweringRequest, with the clearer message
 // `public/package/shared function must have a body` naming
-// `sil shared [serialized] @…MyVector.subscript.read`. Both messages are the
+// `sil shared [serialized] @…P.x.read`. Both messages are the
 // same defect, so the probe accepts either.
 
 @Suite

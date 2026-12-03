@@ -4,9 +4,9 @@ import Testing
     import Foundation
 #endif
 
-// A `sending` closure passed through a generic `@Sendable` async function value,
-// from a function whose own parameter is `sending`, aborts the task allocator
-// at `-Onone`: "freed pointer was not the last allocation" in
+// A generic async function whose own parameter is `sending` passes a `sending`
+// closure that captures it to a function value parameter, and the task allocator
+// aborts at `-Onone`: "freed pointer was not the last allocation" in
 // `swift_task_dealloc`. `Crash.swift.txt` compiles cleanly but its program
 // aborts, so it is compiled and run OUT OF PROCESS. `-O` hides it.
 //
@@ -65,7 +65,7 @@ struct RuntimeSendingThunkFreedPointerReproducer {
             // An assertions build rejects the function whose task allocation the release
             // build gets wrong: SIL verification (6.4.x) or ClosureLifetimeFixup (main). The
             // mangled name is matched without its module prefix, which follows the file name.
-            if compile.terminationStatus != 0 && compileText.contains("3OneV6resume9returningyxn_tYaF") {
+            if compile.terminationStatus != 0 && compileText.contains("6resumeyyyxyXEnYuYbXE_xntYalF") {
                 return true
             }
             guard compile.terminationStatus == 0 else {
