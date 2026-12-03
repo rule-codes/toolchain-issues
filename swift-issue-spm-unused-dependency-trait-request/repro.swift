@@ -3,7 +3,7 @@ import Foundation
 // root depends on b and on m. m asks for b's trait T but uses none of b's products.
 // T guards b's dependency on c. Exit 1 (SwiftPM's status) when resolution fails.
 let manifests = [
-    "c": #"Package(name: "c", products: [.library(name: "C", targets: ["C"])], targets: [.target(name: "C")])"#,
+    "c": #"Package(name: "c")"#,
     "b": #"Package(name: "b", products: [.library(name: "B", targets: ["B"])], traits: ["T"], dependencies: [.package(path: "../c")], targets: [.target(name: "B", dependencies: [.product(name: "C", package: "c", condition: .when(traits: ["T"]))])])"#,
     "m": #"Package(name: "m", dependencies: [.package(path: "../b", traits: ["T"])])"#,
     "root": #"Package(name: "root", dependencies: [.package(path: "../b"), .package(path: "../m")])"#,

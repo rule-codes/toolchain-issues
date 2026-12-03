@@ -4,11 +4,11 @@ import Testing
     import Foundation
 #endif
 
-// A generic type witnessing a protocol through `extension Gen: P where
-// A == Pool` — a same-type conditional conformance whose subject carries a
+// A generic type witnessing a protocol through `extension G: P where
+// A == X` — a same-type conditional conformance whose subject carries a
 // `~Copyable` generic argument — compiles cleanly and crashes at RUNTIME
-// (SIGSEGV) when the conforming value's protocol-constrained container is
-// used. Still fires on 6.3.3-RELEASE and Apple Swift 6.4 (verified
+// (SIGSEGV) when the metadata of a container constrained to that protocol,
+// `W<G<X>>`, is needed. Still fires on 6.3.3-RELEASE and Apple Swift 6.4 (verified
 // 2026-07-30: the compiled reproducer dies on signal 11 on both).
 //
 // WHY A SUBPROCESS HARNESS

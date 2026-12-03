@@ -1,6 +1,4 @@
-public protocol Marked {
-    associatedtype Storage
-}
+public protocol P {}
 
-@attached(extension, conformances: Marked, names: named(Storage))
-public macro Marked<T>(_ storage: T.Type) = #externalMacro(module: "MarkerMacros", type: "MarkedMacro")
+@attached(extension, conformances: P, names: named(A))
+public macro M() = #externalMacro(module: "MarkerMacros", type: "M")
