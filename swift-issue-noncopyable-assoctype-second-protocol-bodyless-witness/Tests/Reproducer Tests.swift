@@ -17,7 +17,7 @@ import Testing
 //   <unknown>:0: note: Must have a construct to emit for            (6.3 line)
 //   SIL verification failed: public/package/shared function must have a body  (+assertions)
 //   // Box.body.read
-//   sil shared [serialized] @$s1M3BoxV4bodyxvr : $@yield_once ...
+//   sil shared [serialized] @$s1M3BoxV4bodySivr : $@yield_once ...
 //
 // On a NoAsserts RELEASE toolchain the malformed SIL is emitted silently — the
 // bug is latent there, not absent, which is why stock macOS/Linux release legs

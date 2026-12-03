@@ -59,7 +59,7 @@
             return (process.terminationStatus, errors)
         }
 
-        // Module 1: the ~Copyable Target and the ~Copyable, ~Escapable View.
+        // Module 1: the ~Copyable Target and the generic ~Escapable View.
         guard
             let library = swiftc([
                 "-emit-module", "-parse-as-library",

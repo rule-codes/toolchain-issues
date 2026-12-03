@@ -5,7 +5,7 @@ import Testing
 #endif
 
 // The SendNonSendable pass aborts in `Partition::merge` when a function body holds
-// an immediately-invoked closure that builds a `~Copyable, ~Escapable` View through
+// an immediately-invoked closure that builds a generic `~Escapable` View through
 // a public borrowing `@_lifetime` init. `Crash.swift.txt` aborts the compiler, so
 // the library and the caller are compiled OUT OF PROCESS.
 //

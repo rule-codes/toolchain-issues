@@ -1,8 +1,6 @@
 import ReproLib
 
-func crashingFunction() {
+func f() {
     let target = Target()
     _ = { _ = View(target) }()
 }
-
-crashingFunction()
