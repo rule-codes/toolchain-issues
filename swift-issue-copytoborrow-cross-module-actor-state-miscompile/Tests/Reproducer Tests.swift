@@ -64,6 +64,12 @@ struct CopyToBorrowCrossModuleActorStateMiscompileReproducer {
                 )) != nil
             else { return nil }
 
+            // Windows runs a program by its full name, .exe included; env does not look in the folder.
+            #if os(Windows)
+                let executable = "BugTest.exe"
+            #else
+                let executable = "BugTest"
+            #endif
             let library = [
                 "swiftc", "-O", "-wmo", "-swift-version", "6", "-parse-as-library",
                 "-module-name", "BugLib",
@@ -73,7 +79,7 @@ struct CopyToBorrowCrossModuleActorStateMiscompileReproducer {
             let client = [
                 "swiftc", "-O", "-wmo", "-swift-version", "6",
                 "-module-name", "BugTest", "-I", ".",
-                "main.swift", "BugLib.o", "-o", "BugTest",
+                "main.swift", "BugLib.o", "-o", executable,
             ]
             for step in [library, client] {
                 guard let result = run(step, in: work) else { return nil }
@@ -91,7 +97,7 @@ struct CopyToBorrowCrossModuleActorStateMiscompileReproducer {
             var wrong = 0
             var clean = 0
             for _ in 0..<runs {
-                guard let result = run(["./BugTest"], in: work), result.status == 0 else { continue }
+                guard let result = run([work.appendingPathComponent(executable).path], in: work), result.status == 0 else { continue }
                 let bugLines = result.output.split(separator: "\n").filter { $0.hasPrefix("BUG") }.count
                 wrong += bugLines
                 if bugLines == 0 && result.output.contains("PASS") { clean += 1 }
@@ -133,6 +139,11 @@ struct CopyToBorrowCrossModuleActorStateMiscompileReproducer {
             guard process.executableURL?.path.hasSuffix("/usr/bin/env") == true,
                 let arguments = process.arguments, let name = arguments.first
             else { return }
+            if FileManager.default.fileExists(atPath: name) {
+                process.executableURL = URL(fileURLWithPath: name)
+                process.arguments = Array(arguments.dropFirst())
+                return
+            }
             let path = ProcessInfo.processInfo.environment["Path"] ?? ProcessInfo.processInfo.environment["PATH"] ?? ""
             for directory in path.split(separator: ";") {
                 let candidate = URL(fileURLWithPath: String(directory))
