@@ -4,6 +4,7 @@ import CompilerPluginSupport
 
 let package = Package(
     name: "M210",
+    platforms: [.macOS(.v13)],
     targets: [
         .macro(name: "Plugin"),
         .target(name: "App", dependencies: ["Plugin"]),

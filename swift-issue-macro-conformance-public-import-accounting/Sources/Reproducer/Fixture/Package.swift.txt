@@ -4,6 +4,7 @@ import CompilerPluginSupport
 
 let package = Package(
     name: "mcpi",
+    platforms: [.macOS(.v13)],
     targets: [
         .target(name: "Lib"),
         .macro(name: "MarkerMacros"),
