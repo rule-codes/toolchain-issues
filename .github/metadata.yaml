@@ -1,7 +1,0 @@
-# .github/metadata.yaml
-description: "Reproducers of bugs in the Swift toolchain, SwiftPM, swift-format and Xcode, each run by CI on Linux, macOS and Windows."
-homepage: "https://rule.codes"
-ci: per-issue # .github/workflows/ci.yml runs the issues, and is not the fleet caller
-readme:
-  family: E
-class: control
