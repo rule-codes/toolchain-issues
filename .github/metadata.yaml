@@ -4,4 +4,4 @@ homepage: "https://rule.codes"
 ci: per-issue # .github/workflows/ci.yml runs the issues, and is not the fleet caller
 readme:
   family: E
-layer: control
+class: control
