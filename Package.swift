@@ -56,6 +56,7 @@ let folders = [
     "swift-issue-pointer-arithmetic-linux-miscompile",
     "swift-issue-protocol-typealias-parent-noncanonical",
     "swift-issue-rawlayout-noncopyable-extension-rejection",
+    "swift-issue-region-isolation-closure-returns-inout-sending",
     "swift-issue-runtime-generic-sending-closure-task-dealloc",
     "swift-issue-runtime-value-generic-nested-generic-metadata",
     "swift-issue-sendnonsendable-iife-borrowing-init-crash",

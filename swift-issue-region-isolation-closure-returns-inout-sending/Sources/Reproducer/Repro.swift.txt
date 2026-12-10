@@ -1,0 +1,20 @@
+final class Client { var count = 0 }
+
+func lend<Result>(
+    _ value: inout sending Client,
+    _ body: (inout sending Client) -> sending Result
+) -> sending Result {
+    body(&value)
+}
+
+func alias(_ value: inout sending Client) -> sending Client {
+    lend(&value) { $0 }
+}
+
+func race() async {
+    var mine = Client()
+    let theirs = alias(&mine)
+    async let other: Void = { theirs.count += 1 }()
+    mine.count += 1
+    await other
+}
