@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// A mechanical reduction of a single-file toolchain failure.
 ///
@@ -166,19 +167,18 @@ public struct Reduction: Sendable {
     }
 }
 
-final class Results: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: [Bool]
+final class Results: Sendable {
+    // swift-linter:disable:next lock without reason
+    // REASON: concurrentPerform writes one result per index from many threads at once, in synchronous code; no await.
+    private let storage: Mutex<[Bool]>
 
-    init(count: Int) { storage = Array(repeating: false, count: count) }
+    init(count: Int) { storage = Mutex(Array(repeating: false, count: count)) }
 
     func set(_ index: Int, _ value: Bool) {
-        lock.lock(); defer { lock.unlock() }
-        storage[index] = value
+        storage.withLock { $0[index] = value }
     }
 
     var values: [Bool] {
-        lock.lock(); defer { lock.unlock() }
-        return storage
+        storage.withLock { $0 }
     }
 }

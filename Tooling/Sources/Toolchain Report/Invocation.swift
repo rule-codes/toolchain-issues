@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// One command run to completion or timeout, with stdout and stderr combined.
 public struct Invocation: Sendable {
@@ -109,17 +110,16 @@ extension Invocation {
     }
 }
 
-final class Collected: @unchecked Sendable {
-    private let lock = NSLock()
-    private var data = Data()
+final class Collected: Sendable {
+    // swift-linter:disable:next lock without reason
+    // REASON: the pipe's readabilityHandler appends from its own queue while the synchronous run() reads; no await.
+    private let data = Mutex(Data())
 
     func append(_ chunk: Data) {
-        lock.lock(); defer { lock.unlock() }
-        data.append(chunk)
+        data.withLock { $0.append(chunk) }
     }
 
     var string: String {
-        lock.lock(); defer { lock.unlock() }
-        return String(decoding: data, as: UTF8.self)
+        data.withLock { String(decoding: $0, as: UTF8.self) }
     }
 }
