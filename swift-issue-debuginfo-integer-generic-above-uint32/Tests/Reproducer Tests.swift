@@ -4,13 +4,23 @@ import Testing
     import Foundation
 #endif
 
-// Debug info aborts with "Incorrect reconstructed type" for a local whose type has an integer generic argument above UInt32.max (assertions builds).
+// Debug info aborts with "Incorrect reconstructed type" for a local whose type has an integer generic argument above UInt32.max (assertions builds; fixed on main for 6.6).
 // The record is the issue named in ../ISSUE; the reproduction is
 // Sources/Reproducer/Repro.swift.txt, run out of process. A failure that carries none
 // of the record's markers is recorded, never skipped: the bug changed.
 
 @Suite
 struct Reproducer {
+
+    /// Fixed on main for 6.6, between the nightlies of 7 and 15 December 2026; every 6.4
+    /// toolchain still has it. From 6.6 on, the bug firing again is a regression and fails the test.
+    static var beforeFix: Bool {
+        #if compiler(>=6.6)
+            return false
+        #else
+            return true
+        #endif
+    }
 
     /// The failure is an assertion, so only a toolchain built with assertions shows it:
     /// snapshots, Linux nightly, and Windows releases. Elsewhere the source compiles.
@@ -83,9 +93,12 @@ struct Reproducer {
             #endif
         }
 
-        static func run(_ launcher: (URL, [String]), _ arguments: [String], in directory: URL, seconds: Double)
-            -> (status: Int32, output: String, timedOut: Bool)
-        {
+        static func run(
+            _ launcher: (URL, [String]),
+            _ arguments: [String],
+            in directory: URL,
+            seconds: Double
+        ) -> (status: Int32, output: String, timedOut: Bool) {
             let log = directory.appendingPathComponent("output-\(UUID().uuidString).txt")
             guard FileManager.default.createFile(atPath: log.path, contents: nil),
                 let handle = try? FileHandle(forWritingTo: log)
@@ -118,11 +131,16 @@ struct Reproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record(
+                "no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"
+            )
+            return
+        }
         withKnownIssue(
             "rule-codes/toolchain-issues#10",
             { #expect(fired == false) },
-            when: { Self.hasAssertions }
+            when: { Self.hasAssertions && Self.beforeFix }
         )
     }
 }
