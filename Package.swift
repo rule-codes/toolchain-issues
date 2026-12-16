@@ -40,6 +40,7 @@ let folders = [
     "swift-issue-irgen-typed-throws-closure-untyped-parameter",
     "swift-issue-isolated-parameter-guard-let-capture-executor",
     "swift-issue-keypath-dynamic-member-chain-root-assertion",
+    "swift-issue-lifetime-tsan-modify-escapable-base",
     "swift-issue-loadable-by-address-thin-function-large-struct",
     "swift-issue-macro-conformance-public-import-accounting",
     "swift-issue-macro-extension-conformance-inherited-secondary-file",

@@ -1,0 +1,50 @@
+// A `_modify` access whose address comes from a `~Copyable & ~Escapable` value
+// is rejected with "lifetime-dependent ... escapes its scope", but only when
+// compiled with -sanitize=thread. Without it, the file compiles.
+
+public struct Reference<Value: ~Copyable>: ~Copyable, ~Escapable {
+    let pointer: UnsafeMutablePointer<Value>
+
+    @_lifetime(&value)
+    public init(_ value: inout Value) {
+        pointer = withUnsafeMutablePointer(to: &value) { $0 }
+    }
+
+    public var value: Value {
+        _read { yield pointer.pointee }
+        nonmutating _modify { yield &pointer.pointee }
+    }
+}
+
+public struct Box<Base: ~Copyable>: ~Copyable, ~Escapable {
+    var storage: Reference<Base>
+
+    @_lifetime(&base)
+    public init(_ base: inout Base) { storage = Reference(&base) }
+
+    public var base: Reference<Base> {
+        @_lifetime(borrow self)
+        _read { yield storage }
+    }
+}
+
+// Shape 1: a write through a value that a `_read` accessor yields.
+extension Box where Base == Int {
+    public func increment() { base.value += 1 }
+}
+
+// Shape 2: a write through a class reference stored in a mutating `self`.
+final class Log { var count = 0 }
+
+struct Iterator: ~Copyable, ~Escapable {
+    let values: Span<Int>
+    let log: Log
+
+    @_lifetime(copy values)
+    init(_ values: Span<Int>, log: Log) {
+        self.values = values
+        self.log = log
+    }
+
+    mutating func step() { log.count += 1 }
+}
