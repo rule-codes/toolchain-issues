@@ -41,7 +41,7 @@ jobs:
   layout:
     name: Folder layout
     runs-on: ubuntu-latest
-    container: swift:6.4.2-noble
+    container: mirror.gcr.io/library/swift:6.4.2-noble
     timeout-minutes: 30
     permissions:
       contents: read
@@ -113,7 +113,7 @@ jobs:
     if: ${{ needs.plan.outputs.issues != '[]' }}
     runs-on: ubuntu-latest
     # The latest 6.4 release, as SWIFT_VERSION above (a container image cannot read env).
-    container: swift:6.4
+    container: mirror.gcr.io/library/swift:6.4
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -137,7 +137,7 @@ jobs:
     needs: plan
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.issues != '[]' }}
     runs-on: ubuntu-latest
-    container: swiftlang/swift:nightly-main-noble
+    container: mirror.gcr.io/swiftlang/swift:nightly-main-noble
     timeout-minutes: 45
     strategy:
       fail-fast: false
