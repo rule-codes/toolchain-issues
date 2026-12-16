@@ -9,6 +9,8 @@ name: CI
 #
 # SWIFT_VERSION and XCODE_VERSION below are the release toolchains the legs run:
 # the latest 6.4 release on Linux and Windows, and that Xcode's Swift on macOS.
+# Windows names the exact release: "6.4" gave setup-swift's cached 6.4.3 while
+# 6.4.4 was out (run 49884912707). Xcode 27.3 is build 27C47.
 
 on:
   push:
@@ -34,8 +36,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
-  SWIFT_VERSION: "6.4"
-  XCODE_VERSION: "27.2"
+  SWIFT_VERSION: "6.4.4"
+  XCODE_VERSION: "27.3_Release_Candidate"
 
 jobs:
   layout:
