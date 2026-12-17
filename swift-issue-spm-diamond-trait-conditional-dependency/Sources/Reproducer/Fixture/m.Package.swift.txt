@@ -1,8 +1,0 @@
-// swift-tools-version: 6.4
-import PackageDescription
-
-// Requests b with trait T, and uses none of b's products.
-let package = Package(
-    name: "m",
-    dependencies: [.package(url: "file://@ROOT@/b", branch: "main", traits: ["T"])]
-)
