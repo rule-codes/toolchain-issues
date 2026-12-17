@@ -59,6 +59,7 @@ let folders = [
     "swift-issue-rawlayout-noncopyable-extension-rejection",
     "swift-issue-region-isolation-closure-returns-inout-sending",
     "swift-issue-runtime-generic-sending-closure-task-dealloc",
+    "swift-issue-runtime-nested-conditional-copyable-exponential-check",
     "swift-issue-runtime-value-generic-nested-generic-metadata",
     "swift-issue-sendnonsendable-iife-borrowing-init-crash",
     "swift-issue-sil-verifier-error-debug-value-async-typed-throws-call",
