@@ -98,11 +98,11 @@ import Testing
     }
 #endif
 
-/// On main this bug no longer fires (Swift 6.5-dev c412717f61b, CI run 46988366969 of
-/// 3 December 2026). It stays a known issue on the toolchains before 6.5, so the release
-/// legs keep the evidence and the nightly leg turns red if the bug comes back.
+/// Fixed in Swift 6.4.4: the Linux release leg resolves the graph (CI run 49913669822 of
+/// 16 December 2026). It stays a known issue on the toolchains before 6.4.4, so those
+/// legs keep the evidence and later ones guard the fix.
 func isBeforeFix() -> Bool {
-    #if compiler(>=6.5)
+    #if compiler(>=6.4.4)
         return false
     #else
         return true

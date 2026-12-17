@@ -9,8 +9,12 @@ name: CI
 #
 # SWIFT_VERSION and XCODE_VERSION below are the release toolchains the legs run:
 # the latest 6.4 release on Linux and Windows, and that Xcode's Swift on macOS.
-# Windows names the exact release: "6.4" gave setup-swift's cached 6.4.3 while
-# 6.4.4 was out (run 49884912707). Xcode 27.3 is build 27C47.
+# Windows names the exact release, and setup-swift reads the swift.org list at a
+# commit that holds it: its own snapshot ends at 6.4.3 ("No Swift toolchain found
+# for version: 6.4.4", run 49913669822). Xcode 27.3 is build 27C47; its path
+# Xcode_27.3.app stays when the release candidate is renamed. Images of the
+# xcode-27 label before 20261216 have no Xcode 27.3: there the leg runs Xcode 27.2
+# and says so in a warning.
 
 on:
   push:
@@ -37,7 +41,8 @@ concurrency:
 
 env:
   SWIFT_VERSION: "6.4.4"
-  XCODE_VERSION: "27.3_Release_Candidate"
+  XCODE_VERSION: "27.3"
+  XCODE_FALLBACK: "27.2"
 
 jobs:
   layout:
@@ -175,7 +180,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: sudo xcode-select -s "/Applications/Xcode_${{ env.XCODE_VERSION }}.app"
+      - name: Xcode
+        shell: bash
+        run: |
+          xcode="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ ! -d "$xcode" ]; then
+            echo "::warning::This image ($ImageVersion) has no Xcode $XCODE_VERSION; the leg runs Xcode $XCODE_FALLBACK."
+            xcode="/Applications/Xcode_${XCODE_FALLBACK}.app"
+          fi
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
       # The SwiftLint records measure SwiftLint itself: a pinned portable release,
       # checked against its digest.
       - name: Install SwiftLint 0.65.1
@@ -213,6 +227,8 @@ jobs:
       - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
         with:
           swift-version: ${{ env.SWIFT_VERSION }}
+          # A swift-org-website commit whose release list holds 6.4.4.
+          check-latest: 7c39808fcf6694055bc42db4a73293994cccab98
           # As in the shared workflow: the cached snapshot crashes SwiftPM on Windows.
           cache-snapshot: false
       - name: Test
