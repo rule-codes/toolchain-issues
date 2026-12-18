@@ -1,0 +1,26 @@
+enum Failure: Error { case stopped }
+struct Descriptor: ~Copyable, Sendable { let raw: Int32 }
+
+actor Loop {
+    var count = 0
+    func step(_ descriptor: borrowing Descriptor) async throws(Failure) { count += 1 }
+
+    nonisolated(nonsending) func run<Value, Thrown: Error>(
+        _ body: sending (isolated Loop) async throws(Thrown) -> sending Value
+    ) async throws(Thrown) -> sending Value {
+        try await body(self)
+    }
+}
+
+func use(_ loop: Loop, _ descriptor: borrowing Descriptor) async throws(Failure) -> Int {
+    var result = 0
+    result = try await loop.run { (loop: isolated Loop) async throws(Failure) -> Int in
+        var total = 0
+        for _ in 0..<3 {
+            try await loop.step(descriptor)
+            total += 1
+        }
+        return total
+    }
+    return result
+}
