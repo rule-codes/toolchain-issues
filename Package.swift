@@ -55,6 +55,7 @@ let folders = [
     "swift-issue-noncopyable-existential-associated-type-closure-copy",
     "swift-issue-noncopyable-extension-member-mangling-collision",
     "swift-issue-noncopyable-get-requirement-borrow",
+    "swift-issue-noncopyable-internal-deinit-type-metadata-release-link",
     "swift-issue-noncopyable-rawlayout-trailing-field-llvm-abort",
     "swift-issue-noncopyable-sametype-conditional-conformance",
     "swift-issue-noncopyable-sequence-conformance",

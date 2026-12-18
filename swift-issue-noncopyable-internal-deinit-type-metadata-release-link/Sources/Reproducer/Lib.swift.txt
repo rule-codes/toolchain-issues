@@ -1,0 +1,9 @@
+struct Half: ~Copyable {
+    let name: String
+    deinit { print(name) }
+}
+public struct Reader: ~Copyable {
+    let half: Half
+    public init() { half = Half(name: "gone") }
+    public func read() -> Int { half.name.utf8.count }
+}

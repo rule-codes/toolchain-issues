@@ -1,0 +1,3 @@
+import Lib
+func use(_ reader: consuming Reader) -> Int { let r = reader; return r.read() }
+print(use(Reader()))
