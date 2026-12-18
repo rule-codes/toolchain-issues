@@ -1,0 +1,3 @@
+@propertyWrapper
+struct W { var wrappedValue: UnsafeMutablePointer<Int> }
+struct S { @W var p: UnsafeMutablePointer<Int> }
