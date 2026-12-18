@@ -1,3 +1,6 @@
 struct S: ~Copyable {}
 protocol P { var s: S { get } }
 func f(_ p: some P) { let s = p.s }
+protocol Q { static var s: S { get } }
+final class Box { let s: S; init(_ s: consuming S) { self.s = s } }
+func g<T: Q>(_: T.Type) -> Box { Box(T.s) }
