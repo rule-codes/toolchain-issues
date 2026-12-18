@@ -16,21 +16,18 @@ private func - (lhs: UnsafeMutablePointer<Int>, rhs: Vec) -> UnsafeMutablePointe
 // Release-mode probe.
 //
 // In `-O` the autoclosure passed to `assert` never runs, so `debug`
-// stays false; in `-Onone` it runs and `debug` becomes true. Windows is
-// left out until its CI leg shows whether the bug fires there.
+// stays false; in `-Onone` it runs and `debug` becomes true. The macOS and
+// Windows CI legs run this folder with `-c release` too, so every platform
+// reaches a verdict in the configuration where the bug fires.
 private func isRelease() -> Bool {
-    #if os(Windows)
-        return false
-    #else
-        var debug = false
-        assert(
-            {
-                debug = true
-                return true
-            }()
-        )
-        return !debug
-    #endif
+    var debug = false
+    assert(
+        {
+            debug = true
+            return true
+        }()
+    )
+    return !debug
 }
 
 @Suite

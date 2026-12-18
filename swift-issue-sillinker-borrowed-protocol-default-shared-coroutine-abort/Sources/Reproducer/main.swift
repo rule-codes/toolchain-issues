@@ -4,7 +4,7 @@
 // swiftlint:disable no_try_optional
 // Standalone exit-code probe for swiftlang/swift#90406.
 //
-// Mirrors the Swift Testing harness in ../../Tests/Reproducer.swift without the
+// Mirrors the Swift Testing harness in ../../Tests/Reproducer Tests.swift without the
 // test framework, so the defect can be probed anywhere a compiler is reachable.
 //
 //   exit 1 — the bug FIRES (expected on every toolchain tested so far)

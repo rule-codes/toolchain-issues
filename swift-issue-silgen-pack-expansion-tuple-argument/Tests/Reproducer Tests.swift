@@ -4,7 +4,8 @@ import Testing
     import Foundation
 #endif
 
-// Passing a tuple of a pack expansion on to another pack-generic function crashes SILGen; release builds sometimes hang instead.
+// Passing a tuple of a pack expansion on to another pack-generic function crashes SILGen; release builds sometimes hang instead
+// (a hang is recorded as no verdict, since only the markers show the bug).
 // The record is the issue named in ../ISSUE; the reproduction is
 // Sources/Reproducer/Repro.swift.txt, run out of process. A failure that carries none
 // of the record's markers is recorded, never skipped: the bug changed.
@@ -37,7 +38,10 @@ struct Reproducer {
             }
             let result = run(launcher, ["-swift-version", "6", "-parse-as-library", "-emit-sil", "repro.swift", "-o", "repro.o"], in: work, seconds: 600)
             if result.timedOut {
-                return true  // the release build sometimes hangs on this code instead of crashing
+                // A hang is no verdict: the record's markers say what the bug is, and a stuck
+                // compile can have other causes (a loaded runner, a different bug).
+                Issue.record("swiftc ran past 600 seconds without the record's markers:\n\(result.output.suffix(3000))")
+                return nil
             }
             if markers.contains(where: result.output.contains) { return true }
             if result.status == 0 { return false }
@@ -70,7 +74,12 @@ struct Reproducer {
             #endif
         }
 
-        static func run(_ launcher: (URL, [String]), _ arguments: [String], in directory: URL, seconds: Double)
+        static func run(
+            _ launcher: (URL, [String]),
+            _ arguments: [String],
+            in directory: URL,
+            seconds: Double
+        )
             -> (status: Int32, output: String, timedOut: Bool)
         {
             let log = directory.appendingPathComponent("output-\(UUID().uuidString).txt")
@@ -105,7 +114,10 @@ struct Reproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
         withKnownIssue(
             "rule-codes/toolchain-issues#41",
             { #expect(fired == false) },

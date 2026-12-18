@@ -70,14 +70,14 @@ struct SendNonSendableIIFEBorrowingInitCrashReproducer {
             }
 
             let library = swiftc([
-                    "-emit-module", "-parse-as-library",
-                    "-module-name", "ReproLib",
-                    "-swift-version", "6",
-                    "-enable-experimental-feature", "Lifetimes",
-                    "ReproLib.swift",
-                    "-emit-module-path", "ReproLib.swiftmodule",
-                    "-o", "ReproLib.o",
-                ])
+                "-emit-module", "-parse-as-library",
+                "-module-name", "ReproLib",
+                "-swift-version", "6",
+                "-enable-experimental-feature", "Lifetimes",
+                "ReproLib.swift",
+                "-emit-module-path", "ReproLib.swiftmodule",
+                "-o", "ReproLib.o",
+            ])
             guard let library, library.status == 0 else {
                 Issue.record("ReproLib didn't build:\n\(library.map { String($0.errors.suffix(3000)) } ?? "swiftc did not launch")")
                 return nil
@@ -98,9 +98,11 @@ struct SendNonSendableIIFEBorrowingInitCrashReproducer {
             if caller.status != 0
                 // CI's Linux x86_64 leg prints only the abort (std::out_of_range from map::at),
                 // without the pretty stack that names the pass.
-                && (caller.errors.contains("\"SendNonSendable\"") || caller.errors.contains("While silgen closureexpr")
+                && (caller.errors.contains("\"SendNonSendable\"")
                     || caller.errors.contains("terminate called after throwing an instance of 'std::out_of_range'"))
-            { return true }
+            {
+                return true
+            }
             if caller.status == 0 { return false }
             Issue.record("swiftc failed without the record's markers (exit \(caller.status)):\n\(caller.errors.suffix(3000))")
             return nil
@@ -111,7 +113,10 @@ struct SendNonSendableIIFEBorrowingInitCrashReproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
 
         withKnownIssue(
             "SendNonSendable: Partition::merge abort on an IIFE around a borrowing @_lifetime init",

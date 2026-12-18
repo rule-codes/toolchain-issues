@@ -140,8 +140,8 @@ struct SILLinkerBorrowedProtocolDefaultSharedCoroutineAbortReproducer {
             protocol requirement defaulted in the defining module's extension
             """,
             { #expect(fired == false) },
-            // `when:` names toolchains, NOT `{ fired }`: the `guard let fired … else { return }`
-            // above already skips unreachable / N-A platforms, so known-issue matching
+            // `when:` names toolchains, NOT `{ fired }`: the `guard let fired … else` above
+            // records a failure when no verdict is reached, so known-issue matching
             // must stay ACTIVE when the bug stops firing — that is what flips the leg
             // RED on an upstream fix. `{ fired }` disables matching on a fix, leaves the
             // body passing, and stays GREEN forever.

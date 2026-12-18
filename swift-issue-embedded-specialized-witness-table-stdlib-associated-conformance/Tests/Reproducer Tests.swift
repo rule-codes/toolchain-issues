@@ -41,7 +41,10 @@ struct Reproducer {
             ["-enable-experimental-feature", "Embedded", "-wmo", "-module-name", "R", "-target", target, "-emit-ir", file, "-o", "-"]
         }
 
-        enum Verdict { case tested(fired: Bool), notApplicable(String) }
+        enum Verdict {
+            case tested(fired: Bool)
+            case notApplicable(String)
+        }
 
         static func verdict() -> Verdict? {
             let source = URL(fileURLWithPath: #filePath)
@@ -107,7 +110,12 @@ struct Reproducer {
             #endif
         }
 
-        static func run(_ launcher: (URL, [String]), _ arguments: [String], in directory: URL, seconds: Double)
+        static func run(
+            _ launcher: (URL, [String]),
+            _ arguments: [String],
+            in directory: URL,
+            seconds: Double
+        )
             -> (status: Int32, output: String, timedOut: Bool)
         {
             let log = directory.appendingPathComponent("output-\(UUID().uuidString).txt")
@@ -139,8 +147,14 @@ struct Reproducer {
             case nil:
                 Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
             case .notApplicable(let reason):
-                // The one stated exception: without an Embedded standard library there is nothing to test.
-                print("not applicable: \(reason)")
+                // The one stated exception, only where the platform's toolchain ships no Embedded
+                // standard library (Xcode's, Windows'). The Linux toolchain ships it, so there a
+                // failed control is a fault of the leg and is recorded.
+                #if os(Linux)
+                    Issue.record("no verdict: the Linux toolchain should compile Embedded Swift, and its control did not: \(reason)")
+                #else
+                    print("not applicable: \(reason)")
+                #endif
             case .tested(let fired):
                 withKnownIssue("rule-codes/toolchain-issues#11") { #expect(fired == false) }
             }

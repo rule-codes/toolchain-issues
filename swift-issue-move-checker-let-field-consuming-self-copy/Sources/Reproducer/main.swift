@@ -10,7 +10,8 @@
 //
 // Exit code:
 //   1  — bug fired  (swiftc emitted "copy of noncopyable typed value")
-//   0  — bug absent (the source compiled) OR inconclusive (could not probe)
+//   0  — bug absent (the source compiled)
+//   2  — no verdict (the probe could not decide)
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin)
 
@@ -32,7 +33,7 @@
             )
         } catch {
             FileHandle.standardError.write(Data("could not stage bug source: \(error)\n".utf8))
-            return 0
+            return 2
         }
         defer { try? FileManager.default.removeItem(at: stage) }
 
@@ -57,7 +58,7 @@
             try process.run()
         } catch {
             FileHandle.standardError.write(Data("could not launch swiftc: \(error)\n".utf8))
-            return 0
+            return 2
         }
         let errText =
             String(
@@ -66,8 +67,9 @@
             ) ?? ""
         process.waitUntilExit()
 
-        if (errText.contains("copy of noncopyable typed value")
-                || errText.contains("copy of non-'Copyable' typed value")) {
+        if errText.contains("copy of noncopyable typed value")
+            || errText.contains("copy of non-'Copyable' typed value")
+        {
             FileHandle.standardError.write(
                 Data("BUG FIRED: copy of noncopyable typed value at the let field forwarded from consuming self.\n".utf8)
             )
@@ -81,7 +83,7 @@
             FileHandle.standardError.write(
                 Data("swiftc output did not match either signature:\n\(errText)\n".utf8)
             )
-            return 0
+            return 2
         }
     }
 

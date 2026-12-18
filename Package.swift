@@ -51,7 +51,7 @@ let folders = [
     "swift-issue-noncopyable-assoctype-second-protocol-bodyless-witness",
     "swift-issue-noncopyable-extension-member-mangling-collision",
     "swift-issue-noncopyable-get-requirement-borrow",
-    "swift-issue-noncopyable-rawlayout-trailing-field-miscompile",
+    "swift-issue-noncopyable-rawlayout-trailing-field-llvm-abort",
     "swift-issue-noncopyable-sametype-conditional-conformance",
     "swift-issue-noncopyable-sequence-conformance",
     "swift-issue-pointer-arithmetic-linux-miscompile",

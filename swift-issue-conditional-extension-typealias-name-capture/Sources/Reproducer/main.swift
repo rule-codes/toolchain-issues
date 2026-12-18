@@ -18,7 +18,7 @@
 //   0  — bug absent (the subprocess typechecked `Reject.swift.txt` cleanly)
 //        OR inconclusive
 //
-// The companion `Tests/Reproducer.swift` wraps the same probe in
+// The companion `Tests/Reproducer Tests.swift` wraps the same probe in
 // `withKnownIssue` so CI flips red the moment the upstream fix lands.
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin)

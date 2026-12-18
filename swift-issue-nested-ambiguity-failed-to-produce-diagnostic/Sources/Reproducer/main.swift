@@ -9,7 +9,8 @@
 //
 // Exit code:
 //   1  — bug fired  (swiftc emitted "failed to produce diagnostic")
-//   0  — bug absent (a proper diagnostic) OR inconclusive (could not probe)
+//   0  — bug absent (a proper diagnostic)
+//   2  — no verdict (the probe could not decide)
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin)
 
@@ -26,7 +27,7 @@
         try FileManager.default.copyItem(at: crashSource, to: swiftCopy)
     } catch {
         FileHandle.standardError.write(Data("could not stage crash source: \(error)\n".utf8))
-        exit(0)
+        exit(2)
     }
 
     let process = Process()
@@ -40,7 +41,7 @@
         try process.run()
     } catch {
         FileHandle.standardError.write(Data("could not launch swiftc: \(error)\n".utf8))
-        exit(0)
+        exit(2)
     }
     let errText =
         String(
@@ -64,7 +65,7 @@
         FileHandle.standardError.write(
             Data("swiftc output did not match either signature:\n\(errText)\n".utf8)
         )
-        exit(0)
+        exit(2)
     }
 
 #else

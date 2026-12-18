@@ -19,7 +19,8 @@
 //
 // Exit code:
 //   1  — bug fired  (at least one trigger aborted with the verifier error)
-//   0  — bug absent (every trigger compiled cleanly) or inconclusive
+//   0  — bug absent (every trigger compiled cleanly)
+//   2  — no verdict (the probe could not decide)
 //
 // The companion `Tests/Reproducer Tests.swift` wraps the same probes in
 // `withKnownIssue` so CI flips red the moment the upstream fix lands.
@@ -143,7 +144,7 @@
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     } catch {
         FileHandle.standardError.write(Data("could not create work directory: \(error)\n".utf8))
-        exit(0)
+        exit(2)
     }
 
     let outcomes: [(String, Outcome)] = [
@@ -154,6 +155,7 @@
     try? FileManager.default.removeItem(at: work)
 
     var anyFired = false
+    var anyInconclusive = false
     for (name, outcome) in outcomes {
         switch outcome {
         case .fired:
@@ -162,10 +164,11 @@
         case .clean:
             FileHandle.standardError.write(Data("clean: \(name) compiled; the bug appears FIXED for it.\n".utf8))
         case .inconclusive(let reason):
+            anyInconclusive = true
             FileHandle.standardError.write(Data("inconclusive: \(name):\n\(reason)\n".utf8))
         }
     }
-    exit(anyFired ? 1 : 0)
+    exit(anyFired ? 1 : anyInconclusive ? 2 : 0)
 
 #else
 

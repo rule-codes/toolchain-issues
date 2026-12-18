@@ -6,7 +6,7 @@
 // accessor of a CONCRETE conforming type, emitted into a consumer module that
 // adds a SECOND conformance witnessed by that same property.
 //
-// Mirrors the Swift Testing harness in ../../Tests/Reproducer.swift without
+// Mirrors the Swift Testing harness in ../../Tests/Reproducer Tests.swift without
 // the test framework, so the defect can be probed anywhere a compiler is
 // reachable.
 //

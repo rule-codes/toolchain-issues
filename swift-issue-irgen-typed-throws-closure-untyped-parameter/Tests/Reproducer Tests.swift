@@ -12,7 +12,8 @@ import Testing
 @Suite
 struct Reproducer {
 
-    static let markers: [String] = ["While emitting IR SIL function", "While silgen emitFunction"]
+    // The thunk named after the repro's type `E` (any other IRGen crash names another function).
+    static let markers: [String] = ["1EVIetrzo_yts5Error_pIegrzo_TR", "While silgen emitFunction"]
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         static func bugFires() -> Bool? {
@@ -71,7 +72,12 @@ struct Reproducer {
             #endif
         }
 
-        static func run(_ launcher: (URL, [String]), _ arguments: [String], in directory: URL, seconds: Double)
+        static func run(
+            _ launcher: (URL, [String]),
+            _ arguments: [String],
+            in directory: URL,
+            seconds: Double
+        )
             -> (status: Int32, output: String, timedOut: Bool)
         {
             let log = directory.appendingPathComponent("output-\(UUID().uuidString).txt")
@@ -106,7 +112,10 @@ struct Reproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
         withKnownIssue(
             "rule-codes/toolchain-issues#16",
             { #expect(fired == false) },

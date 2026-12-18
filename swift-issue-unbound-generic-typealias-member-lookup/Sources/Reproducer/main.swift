@@ -16,7 +16,8 @@
 // Exit code:
 //   1 — bug FIRES (row 4, "'Member' is not a member type of type 'Alias'")
 //   0 — bug ABSENT (reproducer.swift typechecked cleanly — the fix has
-//       landed) OR inconclusive (no reachable compiler / unrelated failure)
+//       landed)
+//   2 — no verdict (no reachable compiler / unrelated failure)
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin)
 
@@ -29,7 +30,7 @@
 
     guard FileManager.default.fileExists(atPath: source.path) else {
         FileHandle.standardError.write(Data("inconclusive: reproducer.swift not found\n".utf8))
-        exit(0)
+        exit(2)
     }
 
     let process = Process()
@@ -43,7 +44,7 @@
         try process.run()
     } catch {
         FileHandle.standardError.write(Data("inconclusive: could not launch swiftc\n".utf8))
-        exit(0)
+        exit(2)
     }
 
     let errText =
@@ -68,6 +69,6 @@
     FileHandle.standardError.write(
         Data("inconclusive: swiftc failed for an unrelated reason:\n\(errText)\n".utf8)
     )
-    exit(0)
+    exit(2)
 
 #endif

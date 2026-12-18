@@ -6,7 +6,7 @@
 // default-witness `read` accessor abort (`~Copyable` associated type bound to
 // `Never`, cross-module).
 //
-// Mirrors the Swift Testing harness in ../../Tests/Reproducer.swift without
+// Mirrors the Swift Testing harness in ../../Tests/Reproducer Tests.swift without
 // the test framework, so the defect can be probed anywhere a compiler is
 // reachable.
 //

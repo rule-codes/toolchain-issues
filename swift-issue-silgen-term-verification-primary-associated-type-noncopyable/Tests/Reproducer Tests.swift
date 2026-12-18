@@ -10,8 +10,9 @@ import Testing
 // with a `~Copyable` primary associated type (`T: Q<F>`, `F: ~Copyable`).
 // `Crash.swift.txt` aborts the compiler, so it is compiled OUT OF PROCESS.
 //
-// Only assertions builds run this verification. Release toolchains (Xcode, swift.org
-// releases) compile the file, so their clean result says nothing about a fix. `when:` is
+// Only assertions builds run this verification: snapshots, the Linux nightly and the
+// Windows swift.org release (CI run of 6.4.3). The Linux release and Xcode toolchains
+// have no assertions and compile the file, so their clean result says nothing about a fix. `when:` is
 // therefore "this swiftc is an assertions build" (`swiftc --version` prints
 // `Build config: +assertions`): green while the abort fires there, red once an
 // assertions toolchain compiles the file. On a release toolchain the body runs
@@ -80,7 +81,10 @@ struct SILGenTermVerificationPrimaryAssociatedTypeReproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
 
         withKnownIssue(
             "swiftlang/swift#93525 — RequirementMachine term verification fails in SILGen (assertions builds)",

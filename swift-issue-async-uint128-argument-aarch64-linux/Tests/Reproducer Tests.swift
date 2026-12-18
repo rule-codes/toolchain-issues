@@ -4,7 +4,7 @@ import Testing
     import Foundation
 #endif
 
-// At -Onone on Linux aarch64, a `UInt128` passed to or returned from an `async` function arrives corrupted.
+// At -Onone on Linux aarch64 (the `linux-arm64` CI leg runs it there), a `UInt128` passed to or returned from an `async` function arrives corrupted.
 // The record is the issue named in ../ISSUE; the reproduction is
 // Sources/Reproducer/Repro.swift.txt, run out of process. A failure that carries none
 // of the record's markers is recorded, never skipped: the bug changed.
@@ -93,7 +93,12 @@ struct Reproducer {
             #endif
         }
 
-        static func run(_ launcher: (URL, [String]), _ arguments: [String], in directory: URL, seconds: Double)
+        static func run(
+            _ launcher: (URL, [String]),
+            _ arguments: [String],
+            in directory: URL,
+            seconds: Double
+        )
             -> (status: Int32, output: String, timedOut: Bool)
         {
             let log = directory.appendingPathComponent("output-\(UUID().uuidString).txt")
@@ -128,7 +133,10 @@ struct Reproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
         withKnownIssue(
             "rule-codes/toolchain-issues#4",
             { #expect(fired == false) },

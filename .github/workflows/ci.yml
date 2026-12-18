@@ -72,6 +72,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       issues: ${{ steps.choose.outputs.issues }}
+      linux: ${{ steps.choose.outputs.linux }}
+      windows: ${{ steps.choose.outputs.windows }}
     steps:
       - uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
         with:
@@ -110,6 +112,18 @@ jobs:
           esac
           issues="$(printf '%s\n' "$chosen" | jq -Rsc 'split("\n") | map(select(length > 0))')"
           echo "issues=$issues" >> "$GITHUB_OUTPUT"
+          # A folder that compiles no test on a platform gets no leg there: a leg with
+          # zero tests passes without a verdict. These folders are not applicable:
+          #   swiftlint-*  and testing-foundation-overlay-*: macOS only (the SwiftLint
+          #     records need the pinned macOS SwiftLint; the overlay exists on Darwin only);
+          #   spm-manifest-cache-environment-recompile: not on Windows (it drives SwiftPM
+          #     through /bin/sh and posix_spawn; Linux and macOS carry the evidence).
+          not_linux='^swift-issue-(swiftlint-|testing-foundation-overlay-)'
+          not_windows='^swift-issue-(swiftlint-|testing-foundation-overlay-|spm-manifest-cache-environment-recompile)'
+          linux="$(jq -c --arg re "$not_linux" 'map(select(test($re) | not))' <<< "$issues")"
+          windows="$(jq -c --arg re "$not_windows" 'map(select(test($re) | not))' <<< "$issues")"
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
           {
             echo "## Issues chosen: $(jq length <<< "$issues") of $(grep -c . <<< "$all")"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -117,7 +131,7 @@ jobs:
   linux:
     name: ${{ matrix.issue }} · Linux · release
     needs: plan
-    if: ${{ needs.plan.outputs.issues != '[]' }}
+    if: ${{ needs.plan.outputs.linux != '[]' }}
     runs-on: ubuntu-latest
     # The latest 6.4 release, as SWIFT_VERSION above (a container image cannot read env).
     container: mirror.gcr.io/library/swift:6.4
@@ -126,7 +140,31 @@ jobs:
       fail-fast: false
       max-parallel: 10
       matrix:
-        issue: ${{ fromJson(needs.plan.outputs.issues) }}
+        issue: ${{ fromJson(needs.plan.outputs.linux) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test
+        shell: bash
+        env:
+          ISSUE: ${{ matrix.issue }}
+        run: |
+          swift --version
+          swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests"
+
+  linux-arm64:
+    name: ${{ matrix.issue }} · Linux aarch64 · release
+    needs: plan
+    # Only issue 4 fires on Linux aarch64 alone; no other folder needs this leg.
+    if: ${{ contains(needs.plan.outputs.issues, 'swift-issue-async-uint128-argument-aarch64-linux') }}
+    runs-on: ubuntu-24.04-arm
+    container: mirror.gcr.io/library/swift:6.4
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: [swift-issue-async-uint128-argument-aarch64-linux]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -142,7 +180,7 @@ jobs:
   nightly:
     name: ${{ matrix.issue }} · Linux · nightly
     needs: plan
-    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.issues != '[]' }}
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.linux != '[]' }}
     runs-on: ubuntu-latest
     container: mirror.gcr.io/swiftlang/swift:nightly-main-noble
     timeout-minutes: 45
@@ -150,7 +188,7 @@ jobs:
       fail-fast: false
       max-parallel: 10
       matrix:
-        issue: ${{ fromJson(needs.plan.outputs.issues) }}
+        issue: ${{ fromJson(needs.plan.outputs.linux) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,19 +245,22 @@ jobs:
           ISSUE: ${{ matrix.issue }}
         run: |
           swift --version
-          swift test --filter "$(tr - _ <<< "$ISSUE")_Tests"
+          # This folder's bug fires only in a release build: run it there on every platform.
+          config=()
+          if [ "$ISSUE" = swift-issue-pointer-arithmetic-linux-miscompile ]; then config=(-c release); fi
+          swift test "${config[@]}" --filter "$(tr - _ <<< "$ISSUE")_Tests"
 
   windows:
     name: ${{ matrix.issue }} · Windows
     needs: plan
-    if: ${{ needs.plan.outputs.issues != '[]' }}
+    if: ${{ needs.plan.outputs.windows != '[]' }}
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 5
       matrix:
-        issue: ${{ fromJson(needs.plan.outputs.issues) }}
+        issue: ${{ fromJson(needs.plan.outputs.windows) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -238,13 +279,16 @@ jobs:
         run: |
           swift --version
           filter="$(tr - _ <<< "$ISSUE")_Tests"
+          # This folder's bug fires only in a release build: run it there on every platform.
+          config=()
+          if [ "$ISSUE" = swift-issue-pointer-arithmetic-linux-miscompile ]; then config=(-c release); fi
           # As in the shared workflow: SwiftPM itself sometimes dies right after
           # resolution (rule-codes/.github#658), so these two codes retry once.
           status=0
-          swift test --filter "$filter" --build-system native --scratch-path C:/b || status=$?
+          swift test "${config[@]}" --filter "$filter" --build-system native --scratch-path C:/b || status=$?
           if [ "$status" -eq 139 ] || [ "$status" -eq 132 ]; then
             echo "::warning::swift test itself crashed (exit $status); retrying once."
             status=0
-            swift test --filter "$filter" --build-system native --scratch-path C:/b || status=$?
+            swift test "${config[@]}" --filter "$filter" --build-system native --scratch-path C:/b || status=$?
           fi
           exit "$status"

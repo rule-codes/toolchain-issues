@@ -5,15 +5,14 @@
 // Standalone exit-code probe for the ~Copyable extension-member mangling
 // collision ("multiple definitions of symbol").
 //
-// The reduced sources live as loose files at ../../Sources/*.swift (the
-// reproducer plus controls and verified workarounds) and are deliberately
-// NOT compiled into any SwiftPM target: `reproducer.swift` fails compilation
-// by design on every tested toolchain, so a live target would break the
-// whole package build. This probe compiles it OUT OF PROCESS.
+// The reproduction is the loose file ../reproducer.swift (Sources/reproducer.swift). It holds no controls or
+// workarounds (the record has them). It is deliberately NOT compiled into any
+// SwiftPM target: it fails compilation by design on every tested toolchain, so a
+// live target would break the whole package build. This probe compiles it OUT OF PROCESS.
 //
 //   exit 1 — the bug FIRES ("multiple definitions of symbol" on emit-objectFileect)
-//   exit 0 — the reproducer compiled cleanly: the fix has landed — OR the
-//            probe was inconclusive (no reachable compiler / unrelated error)
+//   exit 0 — the reproducer compiled cleanly: the fix has landed
+//   exit 2 — no verdict (no reachable compiler / unrelated error)
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin)
     import Foundation
@@ -25,7 +24,7 @@
 
     guard FileManager.default.fileExists(atPath: source.path) else {
         FileHandle.standardError.write(Data("inconclusive: reproducer.swift not found\n".utf8))
-        exit(0)
+        exit(2)
     }
 
     let pid = ProcessInfo.processInfo.processIdentifier
@@ -41,7 +40,7 @@
 
     do { try process.run() } catch {
         FileHandle.standardError.write(Data("inconclusive: could not launch swiftc\n".utf8))
-        exit(0)
+        exit(2)
     }
     let errText =
         String(
@@ -64,7 +63,7 @@
     FileHandle.standardError.write(
         Data("inconclusive: swiftc failed for an unrelated reason:\n\(errText)\n".utf8)
     )
-    exit(0)
+    exit(2)
 #endif
 
 // swiftlint:enable no_try_optional

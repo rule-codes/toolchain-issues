@@ -10,9 +10,10 @@ import Testing
 // `Crash.swift.txt` crashes the compiler, so it is type-checked OUT OF PROCESS
 //.
 //
-// Fires on 6.3.1 and 6.4.2 (the only toolchains run), so `when: { true }`: the
-// test stays green while the compiler crashes and flips red once it accepts the
-// source or reports an ordinary diagnostic.
+// Fires on every 6.4 toolchain and is fixed on main before 6.5 (swiftlang/swift#93642),
+// so `when:` is `Self.beforeFix`: the test stays green while a toolchain before 6.5
+// crashes and flips red once it accepts the source or reports an ordinary diagnostic.
+// From 6.5 on the expectation runs plainly, so a crash there is a regression.
 
 @Suite
 struct TypeResolutionUnboundOuterGenericAliasCrashReproducer {
@@ -63,7 +64,10 @@ struct TypeResolutionUnboundOuterGenericAliasCrashReproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
 
         withKnownIssue(
             "Type resolution: segfault in applyUnboundGenericArguments for a generic alias through an unbound outer generic",

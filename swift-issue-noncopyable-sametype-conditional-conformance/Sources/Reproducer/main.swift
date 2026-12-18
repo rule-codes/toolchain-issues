@@ -5,17 +5,16 @@
 // Standalone exit-code probe for the ~Copyable same-type conditional
 // conformance runtime crash.
 //
-// `Sources/reproducer.swift` compiles cleanly but CRASHES AT RUNTIME
+// `../reproducer.swift` (Sources/reproducer.swift) compiles cleanly but CRASHES AT RUNTIME
 // (SIGSEGV) when a generic type is constrained by a protocol whose witness
 // comes from `extension Gen: P where A == Pool` with a `~Copyable` type
-// argument. The loose sources (reproducer plus probes and the verified
-// marker-protocol workaround) are deliberately NOT SwiftPM targets: an
-// in-process run would kill the test runner, so this probe compiles AND runs
-// it out of process.
+// argument. It holds no controls or workarounds (the record has them). It is
+// deliberately NOT a SwiftPM target: an in-process run would kill the test
+// runner, so this probe compiles AND runs it out of process.
 //
 //   exit 1 — the bug FIRES (the compiled reproducer was killed by a signal)
-//   exit 0 — the reproducer ran to completion: the fix has landed — OR the
-//            probe was inconclusive (no compiler, or compile failed)
+//   exit 0 — the reproducer ran to completion: the fix has landed
+//   exit 2 — no verdict (no compiler, or compile failed)
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin)
     import Foundation
@@ -27,7 +26,7 @@
 
     guard FileManager.default.fileExists(atPath: source.path) else {
         FileHandle.standardError.write(Data("inconclusive: reproducer.swift not found\n".utf8))
-        exit(0)
+        exit(2)
     }
 
     let pid = ProcessInfo.processInfo.processIdentifier
@@ -56,14 +55,14 @@
         FileHandle.standardError.write(
             Data("inconclusive: reproducer.swift failed to compile\n".utf8)
         )
-        exit(0)
+        exit(2)
     }
 
     guard let runStatus = run(binary.path, []) else {
         FileHandle.standardError.write(
             Data("inconclusive: could not launch the compiled reproducer\n".utf8)
         )
-        exit(0)
+        exit(2)
     }
 
     if runStatus >= 128 {

@@ -22,7 +22,8 @@ struct Reproducer {
         #endif
     }
 
-    static let markers: [String] = ["While emitting IR SIL function"]
+    // The crash is in the top-level code's call (`@main`); another IRGen crash has another function name.
+    static let markers: [String] = ["While emitting IR SIL function \"@main\""]
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         static func bugFires() -> Bool? {
@@ -81,7 +82,12 @@ struct Reproducer {
             #endif
         }
 
-        static func run(_ launcher: (URL, [String]), _ arguments: [String], in directory: URL, seconds: Double)
+        static func run(
+            _ launcher: (URL, [String]),
+            _ arguments: [String],
+            in directory: URL,
+            seconds: Double
+        )
             -> (status: Int32, output: String, timedOut: Bool)
         {
             let log = directory.appendingPathComponent("output-\(UUID().uuidString).txt")
@@ -116,7 +122,10 @@ struct Reproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
         withKnownIssue(
             "rule-codes/toolchain-issues#13",
             { #expect(fired == false) },

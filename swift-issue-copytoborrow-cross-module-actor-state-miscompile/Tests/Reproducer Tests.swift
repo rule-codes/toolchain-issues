@@ -4,7 +4,7 @@ import Testing
     import Foundation
 #endif
 
-// With CopyToBorrowOptimization, a client built with -O against a library built
+// With CopyToBorrowOptimization, a client built with -O -wmo against a library built
 // with -O -wmo borrows a class field of a ~Copyable struct instead of copying it,
 // then passes the struct to a consuming method. The class instance is freed while
 // the client still uses it, and its deinit flag shows that. The two modules need
@@ -87,6 +87,7 @@ struct CopyToBorrowCrossModuleActorStateMiscompileReproducer {
                     // Assertions builds reject the client in the SIL verifier before the
                     // miscompile can run; that defect is rule-codes/toolchain-issues#38, with its own folder.
                     if result.output.contains("Found verification error when verifying before lowering ownership") {
+                        Issue.record("no verdict: an assertions toolchain rejects the client in the SIL verifier (rule-codes/toolchain-issues#38)")
                         return nil
                     }
                     Issue.record("a build step failed (exit \(result.status)):\n\(result.output.suffix(3000))")
@@ -113,7 +114,10 @@ struct CopyToBorrowCrossModuleActorStateMiscompileReproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
 
         withKnownIssue(
             "CopyToBorrowOptimization: a -O client frees a class field of a -O -wmo library's ~Copyable struct while still using it",

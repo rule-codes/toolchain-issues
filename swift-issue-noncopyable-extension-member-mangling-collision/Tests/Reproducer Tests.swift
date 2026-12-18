@@ -9,9 +9,8 @@ import Testing
 // and `swiftc -emit-object` fails with "multiple definitions of symbol".
 // Still fires on 6.3.3-RELEASE and Apple Swift 6.4 (verified 2026-07-30).
 //
-// The reduced sources are the loose files at ../Sources/*.swift (reproducer,
-// overload-resolution control, ~Escapable analogue, production shape, two
-// verified workarounds). They are NOT SwiftPM targets — the reproducer fails
+// The reproduction is the loose file ../Sources/reproducer.swift. It holds no controls
+// or workarounds (the record has them). It is NOT a SwiftPM target — it fails
 // compilation by design — so the probe compiles it out of process, and
 // `withKnownIssue` stays green while the collision fires, flipping RED the
 // moment an upstream fix lets it compile.
@@ -60,7 +59,10 @@ struct NoncopyableExtensionMemberManglingCollisionReproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else { Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"); return }
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
         withKnownIssue(
             "~Copyable extension-member mangling collision: body member and redundant-with-default extension member mangle identically",
             { #expect(fired == false) },
