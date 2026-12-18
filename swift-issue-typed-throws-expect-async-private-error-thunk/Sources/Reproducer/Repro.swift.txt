@@ -1,0 +1,14 @@
+import Testing
+
+private enum Refusal: Error, Equatable { case empty }
+
+private func ship(_ weight: Int) async throws(Refusal) -> Int {
+    guard weight > 0 else { throw .empty }
+    return weight
+}
+
+@Test func typedThrowingClosure() async {
+    await #expect(throws: Refusal.empty) { () async throws(Refusal) in
+        _ = try await ship(0)
+    }
+}

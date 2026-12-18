@@ -1,0 +1,9 @@
+struct W<A, N, O> {
+    let f: (A, N) -> O
+    func callAsFunction(_ a: A, _ n: N) -> O { f(a, n) }
+}
+func law<each E, L>(_ a: (repeat each E), _ n: L, _ equal: ((repeat each E, L), (repeat each E, L)) -> Bool) -> Bool {
+    let w = W<(repeat each E), L, (repeat each E, L)> { x, y in (repeat each x, y) }
+    return equal(w(a, n), (repeat each a, n))
+}
+print(law((1, "a"), true, ==))

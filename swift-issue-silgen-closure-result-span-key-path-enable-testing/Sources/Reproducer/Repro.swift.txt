@@ -1,0 +1,5 @@
+enum E: Error { case x }
+final class L {
+    let tick: (Result<Span<Int>, E>) -> Bool
+    init(tick: @escaping (Result<Span<Int>, E>) -> Bool) { self.tick = tick }
+}

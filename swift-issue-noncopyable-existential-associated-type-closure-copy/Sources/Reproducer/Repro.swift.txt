@@ -1,0 +1,8 @@
+protocol Database {
+    associatedtype Connection: ~Copyable
+    func write<Value>(_ body: (borrowing Connection) -> Value) -> Value
+}
+
+func existential(_ database: any Database) {
+    let _: Int = database.write { _ in 1 }
+}

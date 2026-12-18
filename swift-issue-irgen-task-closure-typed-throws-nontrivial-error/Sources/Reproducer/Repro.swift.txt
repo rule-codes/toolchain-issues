@@ -1,0 +1,7 @@
+struct Failure: Error { let what: String }
+func read() throws(Failure) -> Int { 1 }
+func probe() async {
+    let task = Task { () async throws(Failure) -> Int in try read() }
+    _ = await task.result
+}
+await probe()

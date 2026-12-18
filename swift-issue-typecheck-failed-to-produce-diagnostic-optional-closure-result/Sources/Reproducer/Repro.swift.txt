@@ -1,0 +1,3 @@
+func first<C: Collection>(_ bytes: C) -> Int? where C.Element == UInt8 {
+    bytes.withContiguousStorageIfAvailable { $0.first.map(Int.init) }
+}

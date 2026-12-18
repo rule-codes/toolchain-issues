@@ -1,0 +1,13 @@
+public protocol P {}
+public protocol Erased: AnyObject { func run() }
+final class Box<Base: P>: Erased { var base: Base; init(_ base: Base) { self.base = base }; func run() {} }
+public struct Wrapper<S, A>: P {
+  public init() {}
+  public func erasedInMethod() -> any Erased { Box(self) }        // Box<Wrapper<S, A>>
+}
+public func erasedInFunction<T: P>(_ value: T) -> any Erased { Box(value) }  // Box<T>
+struct S {}; enum A {}
+public func use() -> [any Erased] {
+  let wrapper = Wrapper<S, A>()
+  return [erasedInFunction(wrapper), wrapper.erasedInMethod()]
+}

@@ -1,0 +1,16 @@
+struct Box<T>: ~Copyable {
+    var value: Int
+    deinit {}
+}
+enum Effect: ~Copyable {
+    case none
+    case some(Int, Box<Int>)
+}
+func make() -> Effect { .some(0, Box(value: 0)) }
+public func run() {
+    let effect = make()
+    switch consume effect {
+    case .none: return
+    case .some(_, let box): _ = consume box
+    }
+}

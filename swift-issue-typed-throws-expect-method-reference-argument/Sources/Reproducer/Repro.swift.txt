@@ -1,0 +1,21 @@
+import Testing
+
+struct Box<Value, Failure: Error> {
+    let make: () throws(Failure) -> Value
+    init(_ make: @escaping () throws(Failure) -> Value) { self.make = make }
+}
+extension Box {
+    enum Laws {
+        static func repetition(_ make: @escaping () throws(Failure) -> Value) -> Bool {
+            let box = Box(make)
+            let a = Result { () throws(Failure) -> Value in try box.make() }
+            let b = Result { () throws(Failure) -> Value in try box.make() }
+            switch (a, b) { case (.failure, .failure): return true; default: return false }
+        }
+    }
+}
+enum FactoryError: Error { case broken }
+struct S {
+    static func fail() throws(FactoryError) -> Int { throw .broken }
+    @Test func law() { #expect(Box<Int, FactoryError>.Laws.repetition(Self.fail)) }
+}
