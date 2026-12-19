@@ -1,0 +1,4 @@
+@IMPORT@ Lib
+import Marker
+
+@M public struct S {}

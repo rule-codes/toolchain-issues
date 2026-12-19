@@ -1,0 +1,16 @@
+// swift-tools-version: 6.3
+import PackageDescription
+import CompilerPluginSupport
+
+let package = Package(
+    name: "r104",
+    targets: [
+        .target(name: "Lib"),
+        .macro(name: "MarkerMacros"),
+        .target(name: "Marker", dependencies: ["MarkerMacros", "Lib"]),
+        .target(name: "Client", dependencies: ["Lib", "Marker"], swiftSettings: [
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .treatAllWarnings(as: .error),
+        ]),
+    ]
+)

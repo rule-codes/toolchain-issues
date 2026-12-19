@@ -1,0 +1,4 @@
+public import Lib
+
+@attached(extension, conformances: P)
+public macro M() = #externalMacro(module: "MarkerMacros", type: "M")

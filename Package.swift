@@ -46,6 +46,7 @@ let folders = [
     "swift-issue-lifetime-tsan-modify-escapable-base",
     "swift-issue-loadable-by-address-thin-function-large-struct",
     "swift-issue-macro-conformance-public-import-accounting",
+    "swift-issue-macro-conformance-protocol-public-import-accounting",
     "swift-issue-macro-extension-conformance-inherited-secondary-file",
     "swift-issue-memory-lifetime-consuming-get-protocol-extension",
     "swift-issue-move-checker-let-field-consuming-self-copy",
