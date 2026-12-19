@@ -1,0 +1,1 @@
+swift test --build-system native --enable-all-traits -Xswiftc -debug-info-format=codeview
