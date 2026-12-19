@@ -35,6 +35,9 @@ struct Reproducer {
             }
             #if os(macOS)
                 let target = "arm64-apple-none-macho"
+            #elseif os(Windows)
+                // The Windows toolchain ships no embedded standard library for none-elf.
+                let target = "x86_64-unknown-windows-msvc"
             #else
                 let target = "x86_64-unknown-none-elf"
             #endif
