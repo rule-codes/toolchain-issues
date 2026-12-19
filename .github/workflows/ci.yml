@@ -73,6 +73,7 @@ jobs:
     outputs:
       issues: ${{ steps.choose.outputs.issues }}
       linux: ${{ steps.choose.outputs.linux }}
+      macos: ${{ steps.choose.outputs.macos }}
       windows: ${{ steps.choose.outputs.windows }}
     steps:
       - uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
@@ -117,12 +118,17 @@ jobs:
           #   swiftlint-*  and testing-foundation-overlay-*: macOS only (the SwiftLint
           #     records need the pinned macOS SwiftLint; the overlay exists on Darwin only);
           #   spm-manifest-cache-environment-recompile: not on Windows (it drives SwiftPM
-          #     through /bin/sh and posix_spawn; Linux and macOS carry the evidence).
+          #     through /bin/sh and posix_spawn; Linux and macOS carry the evidence);
+          #   embedded-specialized-witness-table-emitted-twice: Linux only (the Xcode and Windows
+          #     toolchains ship no Embedded Swift standard library, so the reproduction cannot run).
           not_linux='^swift-issue-(swiftlint-|testing-foundation-overlay-)'
-          not_windows='^swift-issue-(swiftlint-|testing-foundation-overlay-|spm-manifest-cache-environment-recompile)'
+          not_macos='^swift-issue-embedded-specialized-witness-table-emitted-twice$'
+          not_windows='^swift-issue-(swiftlint-|testing-foundation-overlay-|spm-manifest-cache-environment-recompile|embedded-specialized-witness-table-emitted-twice$)'
           linux="$(jq -c --arg re "$not_linux" 'map(select(test($re) | not))' <<< "$issues")"
+          macos="$(jq -c --arg re "$not_macos" 'map(select(test($re) | not))' <<< "$issues")"
           windows="$(jq -c --arg re "$not_windows" 'map(select(test($re) | not))' <<< "$issues")"
           echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
           echo "windows=$windows" >> "$GITHUB_OUTPUT"
           {
             echo "## Issues chosen: $(jq length <<< "$issues") of $(grep -c . <<< "$all")"
@@ -205,7 +211,7 @@ jobs:
   macos:
     name: ${{ matrix.issue }} · macOS
     needs: plan
-    if: ${{ needs.plan.outputs.issues != '[]' }}
+    if: ${{ needs.plan.outputs.macos != '[]' }}
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
@@ -213,7 +219,7 @@ jobs:
       # The organization's macOS runners are shared: leave room for the rest of it.
       max-parallel: 2
       matrix:
-        issue: ${{ fromJson(needs.plan.outputs.issues) }}
+        issue: ${{ fromJson(needs.plan.outputs.macos) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
