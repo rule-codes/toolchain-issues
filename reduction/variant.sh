@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Builds one case of reduction/cases (reduce.yml says what a case holds) and
+# ends with a notice: ok, fail or hang. Environment: CASE, TARGET, TRAITS,
+# LIMIT (seconds the build may run), STALL (seconds with no output that count
+# as a hang, default 300).
+set -uo pipefail
+
+dir="reduction/cases/$CASE"
+[ -f "$dir/source" ] || { echo "::error::$dir/source is missing"; exit 2; }
+read -r repository commit < "$dir/source"
+work="$RUNNER_TEMP/case"
+git clone -q "https://github.com/$repository" "$work" && git -C "$work" checkout -q "$commit" || {
+  echo "::error::could not check out $repository at $commit"; exit 2; }
+if [ -f "$dir/change.diff" ]; then
+  git -C "$work" apply "$PWD/$dir/change.diff" || { echo "::error::$CASE: change.diff does not apply"; exit 2; }
+fi
+
+if [ "${RUNNER_OS}" = Windows ]; then scratch=C:/b; else scratch="$RUNNER_TEMP/b"; fi
+if [ -f "$dir/command" ]; then
+  read -r -a command < "$dir/command"
+else
+  command=(swift build --build-system native --target "$TARGET" --traits "$TRAITS")
+fi
+flags=()
+[ -f "$dir/flags" ] && read -r -a flags < "$dir/flags"
+command+=("${flags[@]}" --scratch-path "$scratch")
+
+swift --version
+(cd "$work" && swift package resolve --scratch-path "$scratch") || { echo "::error title=$CASE::resolve failed"; exit 2; }
+echo "${command[*]}"
+log="$RUNNER_TEMP/build.log"
+(cd "$work" && "${command[@]}") > "$log" 2>&1 &
+pid=$!
+
+compilers() {
+  if [ "${RUNNER_OS}" = Windows ]; then
+    powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.Name -match 'swift' } | ForEach-Object { \"\$(\$_.ProcessId) \$([int]((Get-Date) - \$_.CreationDate).TotalSeconds)s \$(\$_.CommandLine)\" }"
+  else
+    ps -eo pid,etimes,args | grep -E 'swift-(frontend|build|driver)' | grep -v grep
+  fi
+}
+
+start=$(date +%s) last=0 quiet=0 outcome=""
+while kill -0 "$pid" 2> /dev/null; do
+  sleep 10
+  size=$(wc -c < "$log")
+  if [ "$size" -ne "$last" ]; then last=$size quiet=0; else quiet=$((quiet + 10)); fi
+  elapsed=$(( $(date +%s) - start ))
+  if [ "$quiet" -ge "${STALL:-300}" ] || [ "$elapsed" -ge "$LIMIT" ]; then
+    outcome=hang
+    echo "::group::compiler processes after ${elapsed}s, ${quiet}s with no output"
+    snapshot=$(compilers)
+    echo "$snapshot"
+    # The files each response file names as primary or as input.
+    for resp in $(grep -oE '@[^ "]+' <<< "$snapshot" | sed 's/^@//' | sort -u); do
+      [ -f "$resp" ] || continue
+      echo "--- $resp"
+      grep -A1 -E '^-primary-file$|^"?-primary-file"?$' "$resp" | grep -v -- '-primary-file' | grep -v '^--$'
+    done
+    echo "::endgroup::"
+    if [ "${RUNNER_OS}" = Windows ]; then
+      taskkill //F //T //IM swift-build.exe > /dev/null 2>&1
+      taskkill //F //T //IM swift-frontend.exe > /dev/null 2>&1
+    fi
+    kill "$pid" 2> /dev/null
+    break
+  fi
+done
+wait "$pid"
+status=$?
+elapsed=$(( $(date +%s) - start ))
+echo "::group::build log (last 60 lines)"
+tail -n 60 "$log"
+echo "::endgroup::"
+if [ -z "$outcome" ]; then
+  if [ "$status" -eq 0 ]; then outcome=ok; else outcome="fail $status"; fi
+fi
+echo "::notice title=$CASE::$outcome after ${elapsed}s; last line: $(grep -E "^\[|error:" "$log" | tail -n 1)"

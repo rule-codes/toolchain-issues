@@ -1,0 +1,108 @@
+name: Reduce
+
+# Builds package variants on one platform, each with a time limit, to find which
+# declaration makes the compiler hang or crash there. A case is a folder
+# reduction/cases/<name>/ with:
+#   source       "<owner>/<repository> <commit>": the package to build
+#   change.diff  optional: applied to that checkout with git apply
+#   command      optional: the build command (default: native build of TARGET with TRAITS)
+#   flags        optional: more flags for the build command
+# Each leg ends with a notice that names the case and its outcome: ok, fail
+# (with the exit status) or hang (the limit was reached). Before a hung build
+# is stopped, the leg prints the command line of every compiler process still
+# running, with the files its response files name.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: "Case folders under reduction/cases, separated by spaces."
+        required: true
+      platform:
+        description: "windows or linux."
+        required: false
+        default: "windows"
+      target:
+        description: "The target the default command builds."
+        required: false
+        default: "Buffer Linked"
+      traits:
+        description: "The traits the default command enables."
+        required: false
+        default: "Linked"
+      limit:
+        description: "Seconds each build may run."
+        required: false
+        default: "900"
+
+permissions:
+  contents: read
+
+env:
+  SWIFT_VERSION: "6.4.4"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cases: ${{ steps.plan.outputs.cases }}
+    steps:
+      - id: plan
+        env:
+          CASES: ${{ inputs.cases }}
+        run: echo "cases=$(jq -cn --arg c "$CASES" '$c | split(" ") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: ${{ matrix.case }} · Windows
+    needs: plan
+    if: ${{ inputs.platform == 'windows' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        case: ${{ fromJson(needs.plan.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
+        with:
+          swift-version: ${{ env.SWIFT_VERSION }}
+          # As in ci.yml: a swift-org-website commit whose release list holds 6.4.4.
+          check-latest: 7c39808fcf6694055bc42db4a73293994cccab98
+          cache-snapshot: false
+      - name: Build
+        shell: bash
+        env:
+          CASE: ${{ matrix.case }}
+          TARGET: ${{ inputs.target }}
+          TRAITS: ${{ inputs.traits }}
+          LIMIT: ${{ inputs.limit }}
+        run: bash reduction/variant.sh
+
+  linux:
+    name: ${{ matrix.case }} · Linux
+    needs: plan
+    if: ${{ inputs.platform == 'linux' }}
+    runs-on: ubuntu-latest
+    container: mirror.gcr.io/library/swift:6.4
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        case: ${{ fromJson(needs.plan.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: bash
+        env:
+          CASE: ${{ matrix.case }}
+          TARGET: ${{ inputs.target }}
+          TRAITS: ${{ inputs.traits }}
+          LIMIT: ${{ inputs.limit }}
+        run: bash reduction/variant.sh
