@@ -1,0 +1,21 @@
+public protocol View {}
+public struct Leaf: View { public init() {} }
+@frozen public struct Wrap<Base: View>: View {
+    public let base: Base
+    @inlinable public init(base: Base) { self.base = base }
+}
+@frozen public enum Either<A: View, B: View>: View { case a(A), b(B) }
+@frozen public struct Styled<Base: View>: View {
+    public let base: Base
+    @inlinable public init(base: Base) { self.base = base }
+}
+extension Wrap {
+    // The underlying type names Base twice, so substituting it doubles per call.
+    @inlinable public func step(_ on: Bool) -> Wrap<some View> {
+        if on { Wrap<Either<Styled<Base>, Base>>(base: .a(Styled(base: base))) }
+        else { Wrap<Either<Styled<Base>, Base>>(base: .b(base)) }
+    }
+}
+extension View {
+    @inlinable public var wrap: Wrap<Self> { Wrap(base: self) }
+}

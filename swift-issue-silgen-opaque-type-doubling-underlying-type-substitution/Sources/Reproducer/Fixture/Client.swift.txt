@@ -1,0 +1,14 @@
+import Lib
+
+// Each `.step(true)` returns `Wrap<some View>`, whose underlying type names the
+// receiver's type twice. Sixteen calls give a type of 2^16 nodes when it is
+// substituted as a tree.
+struct Page {
+    var body: some View {
+        Leaf().wrap
+            .step(true).step(true).step(true).step(true)
+            .step(true).step(true).step(true).step(true)
+            .step(true).step(true).step(true).step(true)
+            .step(true).step(true).step(true).step(true)
+    }
+}

@@ -74,6 +74,7 @@ let folders = [
     "swift-issue-silgen-borrowed-base-modify-through-read",
     "swift-issue-silgen-closure-result-span-key-path-enable-testing",
     "swift-issue-silgen-embedded-top-level-await-null-main-actor",
+    "swift-issue-silgen-opaque-type-doubling-underlying-type-substitution",
     "swift-issue-silgen-pack-expansion-tuple-argument",
     "swift-issue-silgen-pack-tuple-result-passed-to-closure",
     "swift-issue-silgen-property-wrapper-noncopyable-member",
