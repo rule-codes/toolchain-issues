@@ -7,7 +7,8 @@ if ($line.StartsWith('"')) {
 } else {
     $end = $line.IndexOf(' '); $exe = $line.Substring(0, $end); $rest = $line.Substring($end + 1)
 }
-$rest = $rest.Replace(' -frontend -c ', " -frontend -$Phase ")
+$rest = (' ' + $rest.TrimStart()).Replace(' -frontend -c ', " -frontend -$Phase ")
+if (-not $rest.Contains(" -frontend -$Phase ")) { "no -frontend -c in the command line"; exit }
 $info = New-Object System.Diagnostics.ProcessStartInfo $exe, $rest
 $info.UseShellExecute = $false
 $info.RedirectStandardError = $true
