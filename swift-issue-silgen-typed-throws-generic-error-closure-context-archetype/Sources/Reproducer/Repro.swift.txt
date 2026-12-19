@@ -1,0 +1,6 @@
+enum Failure<T>: Error {}
+
+func make<T>(_: T) {
+    func steps(_ body: (T) throws(Failure<T>) -> Void) {}
+    steps { _ in }
+}
