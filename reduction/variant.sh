@@ -6,13 +6,32 @@
 set -uo pipefail
 
 dir="reduction/cases/$CASE"
-[ -f "$dir/source" ] || { echo "::error::$dir/source is missing"; exit 2; }
-read -r repository commit < <(tr -d '\r' < "$dir/source")
 work="$RUNNER_TEMP/case"
-git clone -q -c core.autocrlf=false "https://github.com/$repository" "$work" && git -C "$work" checkout -q "$commit" || {
-  echo "::error::could not check out $repository at $commit"; exit 2; }
+checkout() { # <owner/name> <commit> <folder>
+  git clone -q -c core.autocrlf=false "https://github.com/$1" "$3" && git -C "$3" checkout -q -B main "$2" || {
+    echo "::error::could not check out $1 at $2"; exit 2; }
+}
+if [ -d "$dir/package" ]; then
+  # The case's own root package.
+  cp -r "$dir/package" "$work"
+else
+  [ -f "$dir/source" ] || { echo "::error::$dir/source is missing"; exit 2; }
+  read -r repository commit < <(tr -d '\r' < "$dir/source")
+  checkout "$repository" "$commit" "$work"
+fi
+# change.diff applies to the dependency the case names, or else to the root.
+patched="$work"
+if [ -f "$dir/dependency" ]; then
+  read -r dependency dependency_commit < <(tr -d '\r' < "$dir/dependency")
+  patched="$RUNNER_TEMP/dependency/${dependency##*/}"
+  checkout "$dependency" "$dependency_commit" "$patched"
+fi
 if [ -f "$dir/change.diff" ]; then
-  tr -d '\r' < "$dir/change.diff" | git -C "$work" apply || { echo "::error::$CASE: change.diff does not apply"; exit 2; }
+  tr -d '\r' < "$dir/change.diff" | git -C "$patched" apply || { echo "::error::$CASE: change.diff does not apply"; exit 2; }
+fi
+if [ -f "$dir/dependency" ]; then
+  git -C "$patched" add -A && git -C "$patched" -c user.name=reduce -c user.email=reduce@localhost commit -q --allow-empty -m case
+  (cd "$work" && swift package config set-mirror --original "https://github.com/$dependency" --mirror "$patched")
 fi
 
 if [ "${RUNNER_OS}" = Windows ]; then scratch=C:/b; else scratch="$RUNNER_TEMP/b"; fi
@@ -26,7 +45,9 @@ flags=()
 command+=("${flags[@]}" --scratch-path "$scratch")
 
 swift --version
-(cd "$work" && swift package resolve --scratch-path "$scratch") || { echo "::error title=$CASE::resolve failed"; exit 2; }
+# SwiftPM's resolve sometimes fails on Windows for no reason in the case: it gets a second try.
+(cd "$work" && swift package resolve --scratch-path "$scratch") || (cd "$work" && swift package resolve --scratch-path "$scratch") \
+  || { echo "::error title=$CASE::resolve failed"; exit 2; }
 if [ -f "$dir/before" ]; then
   # Each dependency on a branch at that branch's last commit before this time, as a sweep at that time saw it.
   before=$(tr -d '\r\n' < "$dir/before")

@@ -3,8 +3,11 @@ name: Reduce
 # Builds package variants on one platform, each with a time limit, to find which
 # declaration makes the compiler hang or crash there. A case is a folder
 # reduction/cases/<name>/ with:
-#   source       "<owner>/<repository> <commit>": the package to build
-#   change.diff  optional: applied to that checkout with git apply
+#   source       "<owner>/<repository> <commit>": the package to build, or
+#   package/     a root package of its own
+#   dependency   optional: "<owner>/<repository> <commit>": a dependency taken from a local clone (a mirror)
+#   before       optional: a time; each branch dependency at its last commit before it
+#   change.diff  optional: applied with git apply to the dependency, or else to the root
 #   command      optional: the build command (default: native build of TARGET with TRAITS)
 #   flags        optional: more flags for the build command
 # Each leg ends with a notice that names the case and its outcome: ok, fail

@@ -1,0 +1,58 @@
+diff --git a/Sources/Buffer Linked/Buffer Linked Primitive/Buffer.Linked.swift b/Sources/Buffer Linked/Buffer Linked Primitive/Buffer.Linked.swift
+index e55c6c8..e479415 100644
+--- a/Sources/Buffer Linked/Buffer Linked Primitive/Buffer.Linked.swift	
++++ b/Sources/Buffer Linked/Buffer Linked Primitive/Buffer.Linked.swift	
+@@ -55,53 +55,6 @@
+ 
+     extension Buffer.Linked: Sendable where S: Sendable {}
+ 
+-    extension Buffer.Linked where S: ~Copyable {
+-
+-        @inlinable
+-        public init<E: ~Copyable>(minimumCapacity: Index<E>.Count)
+-        where S == Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>> {
+-            precondition(minimumCapacity > .zero, "capacity must be positive")
+-            let count = Int(bitPattern: minimumCapacity)
+-            self.init(
+-                storage: S.create(slotCapacity: Index<Buffer<E>.Node<N>>.Count(UInt(count))),
+-                capacity: count
+-            )
+-        }
+-
+-        @inlinable
+-        package mutating func _growTo<E: ~Copyable>(_ minimumCapacity: Int)
+-        where S == Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>> {
+-            guard _capacity < minimumCapacity else { return }
+-            let newCapacity = Swift::max(minimumCapacity, Swift::max(_capacity * 2, 4))
+-            storage.reserve(minimum: Index<Buffer<E>.Node<N>>.Count(UInt(newCapacity)))
+-            _capacity = newCapacity
+-        }
+-
+-        @inlinable
+-        public mutating func reserve<E: ~Copyable>(minimum minimumCapacity: Index<E>.Count)
+-        where S == Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>> {
+-            _growTo(Int(bitPattern: minimumCapacity))
+-        }
+-
+-        @inlinable
+-        public mutating func reserve<E: ~Copyable>(additional: Index<E>.Count)
+-        where S == Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>> {
+-            _growTo(_count + Int(bitPattern: additional))
+-        }
+-
+-        @inlinable
+-        public mutating func push<E: ~Copyable>(_ element: consuming E, to position: Buffer.Position)
+-        where
+-            S == Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>
+-        {
+-            if isFull { _growTo(_count + 1) }
+-            switch position {
+-            case .front: _linkFront(element)
+-            case .back: _linkBack(element)
+-            }
+-        }
+-
+-    }
+ 
+     extension Buffer.Linked where S: ~Copyable {
+ 
