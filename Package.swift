@@ -90,6 +90,7 @@ let folders = [
     "swift-issue-spm-identity-conflict-exponential-graph-loading",
     "swift-issue-spm-implied-trait-conditional-dependency",
     "swift-issue-spm-manifest-cache-environment-recompile",
+    "swift-issue-spm-swiftbuild-noop-planning-cost",
     "swift-issue-spm-swiftbuild-toolset-flags-reach-host-macro",
     "swift-issue-static-exclusivity-library-evolution-noncopyable-span",
     "swift-issue-strict-memory-safety-property-wrapper-unsafe-fixit",
