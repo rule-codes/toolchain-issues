@@ -71,9 +71,10 @@ pid=$!
 
 compilers() {
   if [ "${RUNNER_OS}" = Windows ]; then
-    powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.Name -match 'swift' } | ForEach-Object { \"\$(\$_.ProcessId) \$([int]((Get-Date) - \$_.CreationDate).TotalSeconds)s \$(\$_.CommandLine)\" }"
+    # CPU seconds and memory tell a loop from a wait; WerFault is Windows' crash reporter.
+    powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.Name -match 'swift|WerFault|lld|clang' } | ForEach-Object { \"\$(\$_.ProcessId) parent \$(\$_.ParentProcessId) up \$([int]((Get-Date) - \$_.CreationDate).TotalSeconds)s cpu \$([int]((\$_.UserModeTime + \$_.KernelModeTime) / 10000000))s mem \$([int](\$_.WorkingSetSize / 1048576))MB \$(\$_.CommandLine)\" }"
   else
-    ps -eo pid,etimes,args | grep -E 'swift-(frontend|build|driver)' | grep -v grep
+    ps -eo pid,ppid,etimes,time,rss,args | grep -E 'swift-(frontend|build|driver)' | grep -v grep
   fi
 }
 
@@ -88,6 +89,9 @@ while kill -0 "$pid" 2> /dev/null; do
     echo "::group::compiler processes after ${elapsed}s, ${quiet}s with no output"
     snapshot=$(compilers)
     echo "$snapshot"
+    sleep 30
+    echo "--- 30 s later"
+    compilers | cut -c1-160
     # The files each response file names as primary or as input.
     for resp in $(grep -oE '@[^ "]+' <<< "$snapshot" | sed 's/^@//' | sort -u); do
       [ -f "$resp" ] || continue
