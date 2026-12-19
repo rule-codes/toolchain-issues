@@ -100,6 +100,11 @@ while kill -0 "$pid" 2> /dev/null; do
     done
     echo "::endgroup::"
     if [ "${RUNNER_OS}" = Windows ]; then
+      # The command line of the compiler that runs longest: it is run again below, one phase at a time.
+      powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"Name='swift-frontend.exe'\" | Sort-Object CreationDate | Select-Object -First 1).CommandLine" \
+        > "$RUNNER_TEMP/stalled.txt"
+    fi
+    if [ "${RUNNER_OS}" = Windows ]; then
       taskkill //F //T //IM swift-build.exe > /dev/null 2>&1
       taskkill //F //T //IM swift-frontend.exe > /dev/null 2>&1
     fi
@@ -117,3 +122,12 @@ if [ -z "$outcome" ]; then
   if [ "$status" -eq 0 ]; then outcome=ok; else outcome="fail $status"; fi
 fi
 echo "::notice title=$CASE::$outcome after ${elapsed}s; last line: $(grep -E "^\[|error:" "$log" | tail -n 1)"
+
+# Which phase of the stalled compiler does not end: the same command, stopped after each phase in turn.
+if [ "$outcome" = hang ] && [ -s "$RUNNER_TEMP/stalled.txt" ]; then
+  for phase in emit-silgen emit-sil emit-irgen emit-ir emit-assembly c; do
+    result=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/reduction/phase.ps1")" \
+      -File "$(cygpath -w "$RUNNER_TEMP/stalled.txt")" -Phase "$phase" -Limit "${PHASE_LIMIT:-240}" -Directory "$(cygpath -w "$work")")
+    echo "::notice title=$CASE -$phase::$(tr -d '\r\n' <<< "$result" | cut -c1-250)"
+  done
+fi

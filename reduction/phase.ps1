@@ -1,0 +1,29 @@
+# Runs a compiler command line again, with -frontend -c replaced by -frontend -<Phase>, and says whether it ended
+# within Limit seconds. variant.sh calls it for a compiler that stalled.
+param([string]$File, [string]$Phase, [int]$Limit, [string]$Directory)
+$line = (Get-Content -Raw $File).Trim()
+if ($line.StartsWith('"')) {
+    $end = $line.IndexOf('"', 1); $exe = $line.Substring(1, $end - 1); $rest = $line.Substring($end + 1)
+} else {
+    $end = $line.IndexOf(' '); $exe = $line.Substring(0, $end); $rest = $line.Substring($end + 1)
+}
+$rest = $rest.Replace(' -frontend -c ', " -frontend -$Phase ")
+$info = New-Object System.Diagnostics.ProcessStartInfo $exe, $rest
+$info.UseShellExecute = $false
+$info.RedirectStandardError = $true
+$info.RedirectStandardOutput = $true
+$info.WorkingDirectory = $Directory
+$process = [System.Diagnostics.Process]::Start($info)
+$errors = $process.StandardError.ReadToEndAsync()
+$null = $process.StandardOutput.ReadToEndAsync()
+$start = Get-Date
+if (-not $process.WaitForExit($Limit * 1000)) {
+    $cpu = [int]$process.TotalProcessorTime.TotalSeconds
+    $memory = [int]($process.WorkingSet64 / 1048576)
+    $process.Kill()
+    "hang after $Limit s, cpu $cpu s, memory $memory MB"
+} else {
+    $seconds = [int]((Get-Date) - $start).TotalSeconds
+    $first = ($errors.Result -split "`n" | Where-Object { $_ -match 'error|assert|Stack|crash' } | Select-Object -First 1)
+    "exit $($process.ExitCode) after $seconds s $first"
+}
