@@ -87,6 +87,7 @@ let folders = [
     "swift-issue-span-of-throwing-temporary-cleanup-dominance",
     "swift-issue-spm-branch-dependency-new-trait-stale-revision",
     "swift-issue-spm-dotted-test-target-runner-linux",
+    "swift-issue-spm-identity-conflict-exponential-graph-loading",
     "swift-issue-spm-implied-trait-conditional-dependency",
     "swift-issue-spm-manifest-cache-environment-recompile",
     "swift-issue-spm-swiftbuild-toolset-flags-reach-host-macro",
@@ -104,6 +105,7 @@ let folders = [
     "swift-issue-typed-throws-expect-method-reference-argument",
     "swift-issue-typeresolution-unbound-outer-generic-alias-crash",
     "swift-issue-unbound-generic-typealias-member-lookup",
+    "swift-issue-wasm-module-hash-data-segment",
     "swift-issue-windows-isexecutablefile-missing-file",
     "swift-issue-windows-string-init-regexparser-ambiguity",
 ]

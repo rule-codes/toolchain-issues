@@ -1,0 +1,1 @@
+@_cdecl("f") public func f() -> Int { 1 }
