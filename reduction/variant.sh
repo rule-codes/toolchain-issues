@@ -7,22 +7,22 @@ set -uo pipefail
 
 dir="reduction/cases/$CASE"
 [ -f "$dir/source" ] || { echo "::error::$dir/source is missing"; exit 2; }
-read -r repository commit < "$dir/source"
+read -r repository commit < <(tr -d '\r' < "$dir/source")
 work="$RUNNER_TEMP/case"
-git clone -q "https://github.com/$repository" "$work" && git -C "$work" checkout -q "$commit" || {
+git clone -q -c core.autocrlf=false "https://github.com/$repository" "$work" && git -C "$work" checkout -q "$commit" || {
   echo "::error::could not check out $repository at $commit"; exit 2; }
 if [ -f "$dir/change.diff" ]; then
-  git -C "$work" apply "$PWD/$dir/change.diff" || { echo "::error::$CASE: change.diff does not apply"; exit 2; }
+  tr -d '\r' < "$dir/change.diff" | git -C "$work" apply || { echo "::error::$CASE: change.diff does not apply"; exit 2; }
 fi
 
 if [ "${RUNNER_OS}" = Windows ]; then scratch=C:/b; else scratch="$RUNNER_TEMP/b"; fi
 if [ -f "$dir/command" ]; then
-  read -r -a command < "$dir/command"
+  read -r -a command < <(tr -d '\r' < "$dir/command")
 else
   command=(swift build --build-system native --target "$TARGET" --traits "$TRAITS")
 fi
 flags=()
-[ -f "$dir/flags" ] && read -r -a flags < "$dir/flags"
+[ -f "$dir/flags" ] && read -r -a flags < <(tr -d '\r' < "$dir/flags")
 command+=("${flags[@]}" --scratch-path "$scratch")
 
 swift --version
