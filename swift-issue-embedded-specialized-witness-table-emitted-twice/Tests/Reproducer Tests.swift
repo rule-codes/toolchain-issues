@@ -132,7 +132,7 @@ struct Reproducer {
         withKnownIssue(
             "rule-codes/toolchain-issues#70",
             { #expect(fired == false) },
-            when: { true }
+            when: { isBeforeFix() }
         )
     }
 }
@@ -161,3 +161,15 @@ struct Reproducer {
         return environment
     }
 #endif
+
+/// Fixed on main by swiftlang/swift#92753 (merge 9a4a9166, commit 9e38379e), first in
+/// swift-DEVELOPMENT-SNAPSHOT-2026-10-02-a; release/6.4 still emits two tables. It stays a known
+/// issue on the toolchains before 6.5, so the release legs keep the evidence and the nightly leg
+/// turns red if the bug comes back.
+func isBeforeFix() -> Bool {
+    #if compiler(>=6.5)
+        return false
+    #else
+        return true
+    #endif
+}
