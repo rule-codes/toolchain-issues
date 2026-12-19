@@ -1,0 +1,94 @@
+diff --git a/Sources/Buffer Linked/Buffer Linked Primitive/Buffer.Linked.swift b/Sources/Buffer Linked/Buffer Linked Primitive/Buffer.Linked.swift
+index e55c6c8..1564a23 100644
+--- a/Sources/Buffer Linked/Buffer Linked Primitive/Buffer.Linked.swift	
++++ b/Sources/Buffer Linked/Buffer Linked Primitive/Buffer.Linked.swift	
+@@ -103,74 +103,6 @@
+ 
+     }
+ 
+-    extension Buffer.Linked where S: ~Copyable {
+-
+-        @inlinable
+-        public init<E>(minimumCapacity: Index<E>.Count)
+-        where
+-            S == Buffer<Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>>.Shared
+-        {
+-            precondition(minimumCapacity > .zero, "capacity must be positive")
+-            let count = Int(bitPattern: minimumCapacity)
+-            let store = Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>.create(
+-                slotCapacity: Index<Buffer<E>.Node<N>>.Count(UInt(count))
+-            )
+-            self.init(storage: .init(store), capacity: count)
+-        }
+-
+-        @inlinable
+-        public init<E: ~Copyable>(minimumCapacity: Index<E>.Count)
+-        where
+-            S == Buffer<Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>>.Shared
+-        {
+-            precondition(minimumCapacity > .zero, "capacity must be positive")
+-            let count = Int(bitPattern: minimumCapacity)
+-            let store = Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>.create(
+-                slotCapacity: Index<Buffer<E>.Node<N>>.Count(UInt(count))
+-            )
+-            self.init(storage: .init(store), capacity: count)
+-        }
+-
+-        @inlinable
+-        package mutating func _growTo<E: ~Copyable>(_ minimumCapacity: Int)
+-        where
+-            S == Buffer<Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>>.Shared
+-        {
+-            guard _capacity < minimumCapacity else { return }
+-            let newCapacity = Swift::max(minimumCapacity, Swift::max(_capacity * 2, 4))
+-            storage.grow(to: Index<Buffer<E>.Node<N>>.Count(UInt(newCapacity)))
+-            _capacity = newCapacity
+-        }
+-
+-        @inlinable
+-        public mutating func reserve<E: ~Copyable>(minimum minimumCapacity: Index<E>.Count)
+-        where
+-            S == Buffer<Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>>.Shared
+-        {
+-            _growTo(Int(bitPattern: minimumCapacity))
+-        }
+-
+-        @inlinable
+-        public mutating func reserve<E: ~Copyable>(additional: Index<E>.Count)
+-        where
+-            S == Buffer<Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>>.Shared
+-        {
+-            _growTo(_count + Int(bitPattern: additional))
+-        }
+-
+-        @inlinable
+-        public mutating func push<E: ~Copyable>(_ element: consuming E, to position: Buffer.Position)
+-        where
+-            S == Buffer<Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Buffer<E>.Node<N>>>.Shared
+-        {
+-            if isFull { _growTo(_count + 1) }
+-            switch position {
+-            case .front: _linkFront(element)
+-            case .back: _linkBack(element)
+-            }
+-        }
+-
+-    }
+ 
+     extension Buffer.Linked where S: ~Copyable {
+ 
+diff --git a/Sources/Buffer Linked/Buffer Linked Primitive/__BufferShared+Store.Generational.Protocol.swift b/Sources/Buffer Linked/Buffer Linked Primitive/__BufferShared+Store.Generational.Protocol.swift
+deleted file mode 100644
+index ca00521..0000000
+--- a/Sources/Buffer Linked/Buffer Linked Primitive/__BufferShared+Store.Generational.Protocol.swift	
++++ /dev/null
+@@ -1,9 +0,0 @@
+-#if Linked
+-    public import Memory
+-    public import Buffer_Sharing
+-    public import Storage
+-    public import Store
+-
+-    extension __BufferShared: Store.Generational.`Protocol`
+-    where Element: ~Copyable, B == Storage<Memory.Allocator<Memory.Heap>.Pool>.Generational<Element> {}
+-#endif
