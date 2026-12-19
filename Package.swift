@@ -81,6 +81,7 @@ let folders = [
     "swift-issue-silgencleanup-nested-closure-borrowing-noncopyable",
     "swift-issue-sillinker-borrowed-protocol-default-shared-coroutine-abort",
     "swift-issue-span-of-throwing-temporary-cleanup-dominance",
+    "swift-issue-spm-branch-dependency-new-trait-stale-revision",
     "swift-issue-spm-dotted-test-target-runner-linux",
     "swift-issue-spm-implied-trait-conditional-dependency",
     "swift-issue-spm-manifest-cache-environment-recompile",
