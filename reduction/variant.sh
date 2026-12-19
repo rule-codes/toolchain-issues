@@ -27,6 +27,22 @@ command+=("${flags[@]}" --scratch-path "$scratch")
 
 swift --version
 (cd "$work" && swift package resolve --scratch-path "$scratch") || { echo "::error title=$CASE::resolve failed"; exit 2; }
+if [ -f "$dir/before" ]; then
+  # Each dependency on a branch at that branch's last commit before this time, as a sweep at that time saw it.
+  before=$(tr -d '\r\n' < "$dir/before")
+  resolved="$work/Package.resolved"
+  for id in $(jq -r '.pins[] | select(.state.branch != null) | .identity' "$resolved"); do
+    branch=$(jq -r --arg i "$id" '.pins[] | select(.identity == $i) | .state.branch' "$resolved")
+    repo=$(ls -d "$scratch/repositories/$id-"* | head -n 1)
+    commit=$(git -C "$repo" rev-list -1 --before="$before" "refs/heads/$branch")
+    echo "$id $branch at $commit"
+    jq --arg i "$id" --arg c "$commit" '(.pins[] | select(.identity == $i) | .state.revision) = $c' "$resolved" > "$resolved.new"
+    mv "$resolved.new" "$resolved"
+  done
+  (cd "$work" && swift package resolve --force-resolved-versions --scratch-path "$scratch") \
+    || { echo "::error title=$CASE::resolve at $before failed"; exit 2; }
+  command+=(--force-resolved-versions)
+fi
 echo "${command[*]}"
 log="$RUNNER_TEMP/build.log"
 (cd "$work" && "${command[@]}") > "$log" 2>&1 &
