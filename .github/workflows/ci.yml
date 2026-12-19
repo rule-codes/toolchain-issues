@@ -119,11 +119,12 @@ jobs:
           #     records need the pinned macOS SwiftLint; the overlay exists on Darwin only);
           #   spm-manifest-cache-environment-recompile: not on Windows (it drives SwiftPM
           #     through /bin/sh and posix_spawn; Linux and macOS carry the evidence);
-          #   embedded-specialized-witness-table-emitted-twice: Linux only (the Xcode and Windows
+          #   embedded-specialized-witness-table-emitted-twice and
+          #     embedded-onone-outlined-destroy-enum-payload-noncopyable-deinit: Linux only (the Xcode and Windows
           #     toolchains ship no Embedded Swift standard library, so the reproduction cannot run).
           not_linux='^swift-issue-(swiftlint-|testing-foundation-overlay-)'
-          not_macos='^swift-issue-embedded-specialized-witness-table-emitted-twice$'
-          not_windows='^swift-issue-(swiftlint-|testing-foundation-overlay-|spm-manifest-cache-environment-recompile|embedded-specialized-witness-table-emitted-twice$)'
+          not_macos='^swift-issue-(embedded-specialized-witness-table-emitted-twice|embedded-onone-outlined-destroy-enum-payload-noncopyable-deinit)$'
+          not_windows='^swift-issue-(swiftlint-|testing-foundation-overlay-|spm-manifest-cache-environment-recompile|embedded-specialized-witness-table-emitted-twice$|embedded-onone-outlined-destroy-enum-payload-noncopyable-deinit$)'
           linux="$(jq -c --arg re "$not_linux" 'map(select(test($re) | not))' <<< "$issues")"
           macos="$(jq -c --arg re "$not_macos" 'map(select(test($re) | not))' <<< "$issues")"
           windows="$(jq -c --arg re "$not_windows" 'map(select(test($re) | not))' <<< "$issues")"

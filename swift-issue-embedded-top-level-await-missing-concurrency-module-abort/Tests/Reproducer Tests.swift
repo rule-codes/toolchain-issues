@@ -16,7 +16,10 @@ import Testing
 struct Reproducer {
 
     /// The bug: after the missing-module error, the frontend crashes while lowering the module to SIL.
-    static let markers = ["could not find module '_Concurrency'", "Stack dump", "ASTLoweringRequest"]
+    /// The error comes first; then either the failed assertion or the stack dump, since some
+    /// containers print the assertion and abort without a stack dump.
+    static let error = "could not find module '_Concurrency'"
+    static let crashes = ["computeStorage", "ASTLoweringRequest"]
 
     /// A bare-metal target for which the toolchains ship the Embedded standard library but no
     /// Embedded `_Concurrency` module.
@@ -64,7 +67,7 @@ struct Reproducer {
                 Issue.record("swiftc ran past its time limit")
                 return nil
             }
-            if markers.allSatisfy(result.output.contains) {
+            if result.output.contains(error) && crashes.contains(where: result.output.contains) {
                 return .tested(fired: true)
             }
             // Not applicable: with an Embedded `_Concurrency` module for the target there is no
@@ -73,7 +76,7 @@ struct Reproducer {
                 return .notApplicable("this toolchain ships Embedded _Concurrency for \(target)")
             }
             // Fixed: the compiler stops after the missing-module error.
-            if result.status == 1 && result.output.contains(markers[0]) && !result.output.contains("Stack dump") {
+            if result.status == 1 && result.output.contains(error) && !result.output.contains("Stack dump") {
                 return .tested(fired: false)
             }
             Issue.record("swiftc failed differently (exit \(result.status)):\n\(result.output.suffix(3000))")
