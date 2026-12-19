@@ -1,0 +1,5 @@
+parse
+typecheck
+typecheck -solver-expression-time-threshold=5
+typecheck -debug-time-function-bodies
+emit-silgen -solver-expression-time-threshold=5

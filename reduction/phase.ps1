@@ -25,5 +25,6 @@ if (-not $process.WaitForExit($Limit * 1000)) {
 } else {
     $seconds = [int]((Get-Date) - $start).TotalSeconds
     $first = ($errors.Result -split "`n" | Where-Object { $_ -match 'error|assert|Stack|crash' } | Select-Object -First 1)
-    "exit $($process.ExitCode) after $seconds s $first"
+    $all = ($errors.Result -split "`n" | Where-Object { $_ -match 'error|warning|note' } | Select-Object -First 4) -join ' | '
+    "exit $($process.ExitCode) after $seconds s: $all"
 }

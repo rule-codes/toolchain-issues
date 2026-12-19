@@ -125,7 +125,13 @@ echo "::notice title=$CASE::$outcome after ${elapsed}s; last line: $(grep -E "^\
 
 # Which phase of the stalled compiler does not end: the same command, stopped after each phase in turn.
 if [ "$outcome" = hang ] && [ -s "$RUNNER_TEMP/stalled.txt" ]; then
-  for phase in emit-silgen emit-sil emit-irgen emit-ir emit-assembly c; do
+  # A case's file phases holds its own list, one per line: the frontend action and any flags after it.
+  if [ -f "$dir/phases" ]; then
+    mapfile -t phases < <(tr -d '\r' < "$dir/phases")
+  else
+    phases=(emit-silgen emit-sil emit-irgen emit-ir emit-assembly c)
+  fi
+  for phase in "${phases[@]}"; do
     result=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/reduction/phase.ps1")" \
       -File "$(cygpath -w "$RUNNER_TEMP/stalled.txt")" -Phase "$phase" -Limit "${PHASE_LIMIT:-240}" -Directory "$(cygpath -w "$work")")
     echo "::notice title=$CASE -$phase::$(tr -d '\r\n' <<< "$result" | cut -c1-250)"
