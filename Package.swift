@@ -52,6 +52,7 @@ let folders = [
     "swift-issue-macro-extension-conformance-inherited-secondary-file",
     "swift-issue-memory-lifetime-consuming-get-protocol-extension",
     "swift-issue-move-checker-let-field-consuming-self-copy",
+    "swift-issue-moved-debug-info-propagator-loop",
     "swift-issue-nested-ambiguity-failed-to-produce-diagnostic",
     "swift-issue-noncopyable-assoctype-never-bodyless-witness",
     "swift-issue-noncopyable-assoctype-second-protocol-bodyless-witness",

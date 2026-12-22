@@ -1,0 +1,33 @@
+func g() async throws {}
+
+// The compiler runs on here on Linux.
+func f(_ a: Int?, _ b: Bool) async {
+  if var x = a {
+    do {
+      try await g()
+      _ = consume x
+    } catch {}
+  }
+  while b {
+    if b {}
+  }
+}
+
+struct N: ~Copyable {}
+func c(_ n: consuming N) {}
+
+// The compiler ends here on Linux, and runs on for some module names on Windows.
+func h(_ a: Bool) async {
+  if a {
+    let n = N()
+    do {
+      try await g()
+      c(n)
+    } catch {}
+  }
+  while Bool.random() {
+    if Bool.random() {
+      print()
+    }
+  }
+}
