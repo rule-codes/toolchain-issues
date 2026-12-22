@@ -1,0 +1,8 @@
+import Host
+import Testing
+
+extension Plain {
+    @Suite struct Test {
+        @Test func works() { print("ran-control") }
+    }
+}

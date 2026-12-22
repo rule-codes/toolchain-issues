@@ -1,0 +1,8 @@
+import Host
+import Testing
+
+extension Shape {
+    @Suite struct Test {
+        @Test func works() { print("ran-protocol") }
+    }
+}

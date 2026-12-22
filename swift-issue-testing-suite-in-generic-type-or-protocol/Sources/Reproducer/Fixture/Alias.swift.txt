@@ -1,0 +1,8 @@
+import Host
+import Testing
+
+extension IntBox {
+    @Suite struct Test {
+        @Test func works() { print("ran-alias") }
+    }
+}

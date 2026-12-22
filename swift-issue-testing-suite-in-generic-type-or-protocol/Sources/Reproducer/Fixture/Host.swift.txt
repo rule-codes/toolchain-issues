@@ -1,0 +1,7 @@
+public struct Box<T> {
+    public init() {}
+    public struct Inner {}
+}
+public struct Plain {}
+public protocol Shape {}
+public typealias IntBox = Box<Int>
