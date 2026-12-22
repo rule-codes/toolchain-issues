@@ -61,8 +61,23 @@ if [ -f "$dir/before" ]; then
     jq --arg i "$id" --arg c "$commit" '(.pins[] | select(.identity == $i) | .state.revision) = $c' "$resolved" > "$resolved.new"
     mv "$resolved.new" "$resolved"
   done
-  (cd "$work" && swift package resolve --force-resolved-versions --scratch-path "$scratch") \
-    || { echo "::error title=$CASE::resolve at $before failed"; exit 2; }
+  # At that time the packages could take others than they do now: SwiftPM names each one the file misses, and it is added.
+  while ! (cd "$work" && swift package resolve --force-resolved-versions --scratch-path "$scratch") > "$RUNNER_TEMP/resolve.log" 2>&1; do
+    added=$(grep -oE "'[^']+' \(https://[^)]+\)" "$RUNNER_TEMP/resolve.log" | sort -u)
+    [ -n "$added" ] || { cat "$RUNNER_TEMP/resolve.log"; echo "::error title=$CASE::resolve at $before failed"; exit 2; }
+    while read -r id url; do
+      id=${id//\'/} url=${url//[()]/}
+      if jq -e --arg i "$id" 'any(.pins[]; .identity == $i)' "$resolved" > /dev/null; then
+        cat "$RUNNER_TEMP/resolve.log"; echo "::error title=$CASE::resolve at $before failed at $id"; exit 2
+      fi
+      git clone -q --bare --filter=blob:none "$url" "$RUNNER_TEMP/added/$id" || exit 2
+      commit=$(git -C "$RUNNER_TEMP/added/$id" rev-list -1 --before="$before" refs/heads/main)
+      echo "$id main at $commit (added)"
+      jq --arg i "$id" --arg u "$url" --arg c "$commit" \
+        '.pins += [{identity: $i, kind: "remoteSourceControl", location: $u, state: {branch: "main", revision: $c}}]' "$resolved" > "$resolved.new"
+      mv "$resolved.new" "$resolved"
+    done <<< "$added"
+  done
   command+=(--force-resolved-versions)
 fi
 echo "${command[*]}"
