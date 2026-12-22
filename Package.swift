@@ -93,6 +93,7 @@ let folders = [
     "swift-issue-spm-manifest-cache-environment-recompile",
     "swift-issue-spm-swiftbuild-noop-planning-cost",
     "swift-issue-spm-swiftbuild-toolset-flags-reach-host-macro",
+    "swift-issue-spm-swiftbuild-triple-arm64e-ignored",
     "swift-issue-static-exclusivity-library-evolution-noncopyable-span",
     "swift-issue-strict-memory-safety-property-wrapper-unsafe-fixit",
     "swift-issue-string-equality-tibetan-canonical-equivalence",
