@@ -134,7 +134,14 @@ if [ "$outcome" = hang ] && [ -s "$RUNNER_TEMP/stalled.txt" ]; then
   fi
   for phase in "${phases[@]}"; do
     result=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/reduction/phase.ps1")" \
-      -File "$(cygpath -w "$RUNNER_TEMP/stalled.txt")" -Phase "$phase" -Limit "${PHASE_LIMIT:-240}" -Directory "$(cygpath -w "$work")")
+      -File "$(cygpath -w "$RUNNER_TEMP/stalled.txt")" -Phase "$phase" -Limit "${PHASE_LIMIT:-240}" -Directory "$(cygpath -w "$work")" \
+      -Output "$(cygpath -w "$RUNNER_TEMP/phase.log")")
     echo "::notice title=$CASE -$phase::$(tr -d '\r\n' <<< "$result" | cut -c1-250)"
+    if [ -s "$RUNNER_TEMP/phase.log" ]; then
+      echo "::group::standard error of -$phase (last ${PHASE_LINES:-400} lines)"
+      tail -n "${PHASE_LINES:-400}" "$RUNNER_TEMP/phase.log" | cut -c1-1000
+      echo "::endgroup::"
+    fi
+    rm -f "$RUNNER_TEMP/phase.log"
   done
 fi

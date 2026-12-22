@@ -1,6 +1,7 @@
 # Runs a compiler command line again, with -frontend -c replaced by -frontend -<Phase>, and says whether it ended
-# within Limit seconds. variant.sh calls it for a compiler that stalled.
-param([string]$File, [string]$Phase, [int]$Limit, [string]$Directory)
+# within Limit seconds. What the compiler wrote to standard error, up to the moment it was stopped, goes to the file
+# Output. variant.sh calls it for a compiler that stalled.
+param([string]$File, [string]$Phase, [int]$Limit, [string]$Directory, [string]$Output)
 $line = (Get-Content -Raw $File).Trim()
 if ($line.StartsWith('"')) {
     $end = $line.IndexOf('"', 1); $exe = $line.Substring(1, $end - 1); $rest = $line.Substring($end + 1)
@@ -22,6 +23,7 @@ if (-not $process.WaitForExit($Limit * 1000)) {
     $cpu = [int]$process.TotalProcessorTime.TotalSeconds
     $memory = [int]($process.WorkingSet64 / 1048576)
     $process.Kill()
+    $process.WaitForExit()
     "hang after $Limit s, cpu $cpu s, memory $memory MB"
 } else {
     $seconds = [int]((Get-Date) - $start).TotalSeconds
@@ -29,3 +31,4 @@ if (-not $process.WaitForExit($Limit * 1000)) {
     $all = ($errors.Result -split "`n" | Where-Object { $_ -match 'error|warning|note' } | Select-Object -First 4) -join ' | '
     "exit $($process.ExitCode) after $seconds s: $all"
 }
+if ($Output) { [System.IO.File]::WriteAllText($Output, $errors.Result) }
