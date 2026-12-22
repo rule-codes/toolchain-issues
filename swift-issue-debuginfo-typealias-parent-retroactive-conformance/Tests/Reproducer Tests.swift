@@ -7,12 +7,18 @@ import Testing
 @Suite
 struct Reproducer {
 
+    enum Verdict {
+        case compilerAborts
+        case writtenNameDiffers
+        case writtenNameAgrees
+    }
+
     static let markers: [String] = ["Remangling failed"]
 
     static let name: String = "4Main3BoxVyAA4WrapVy"
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
-        static func bugFires() -> Bool? {
+        static func verdict() -> Verdict? {
             let sources = URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent()
             let work = FileManager.default.temporaryDirectory
@@ -60,15 +66,15 @@ struct Reproducer {
                 Issue.record("swiftc ran past its time limit")
                 return nil
             }
-            if markers.contains(where: result.output.contains) { return true }
+            if markers.contains(where: result.output.contains) { return .compilerAborts }
             if result.status != 0 {
                 Issue.record("swiftc failed without the record's markers (exit \(result.status)):\n\(result.output.suffix(3000))")
                 return nil
             }
-            return writtenNameDiffers(in: work)
+            return writtenName(in: work)
         }
 
-        static func writtenNameDiffers(in work: URL) -> Bool? {
+        static func writtenName(in work: URL) -> Verdict? {
             let object: Data
             do {
                 object = try Data(contentsOf: work.appendingPathComponent("main.o"))
@@ -99,7 +105,7 @@ struct Reproducer {
                 }
                 if text != written { differs = true }
             }
-            return differs
+            return differs ? .writtenNameDiffers : .writtenNameAgrees
         }
 
         static func tool(_ name: String) -> (URL, [String])? {
@@ -155,7 +161,7 @@ struct Reproducer {
             return (process.terminationStatus, output, timedOut)
         }
     #else
-        static func bugFires() -> Bool? {
+        static func verdict() -> Verdict? {
             Issue.record("this platform can't launch a tool from a test")
             return nil
         }
@@ -163,13 +169,13 @@ struct Reproducer {
 
     @Test
     func reproducer() {
-        guard let fired = Self.bugFires() else {
+        guard let verdict = Self.verdict() else {
             Issue.record(
                 "no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)"
             )
             return
         }
-        withKnownIssue("rule-codes/toolchain-issues#103") { #expect(fired == false) }
+        withKnownIssue("rule-codes/toolchain-issues#103") { #expect(verdict == .writtenNameAgrees) }
     }
 }
 
