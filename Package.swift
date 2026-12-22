@@ -32,6 +32,7 @@ let folders = [
     "swift-issue-copytoborrow-cross-module-actor-state-miscompile",
     "swift-issue-debuginfo-implicit-typealias-conditional-extension",
     "swift-issue-debuginfo-integer-generic-above-uint32",
+    "swift-issue-debuginfo-typealias-parent-retroactive-conformance",
     "swift-issue-embedded-onone-outlined-destroy-enum-payload-noncopyable-deinit",
     "swift-issue-embedded-specialized-witness-table-emitted-twice",
     "swift-issue-embedded-specialized-witness-table-stdlib-associated-conformance",
@@ -141,15 +142,16 @@ let package = Package(
     swiftLanguageModes: [.v6]
 )
 
-for target in package.targets {
-    target.swiftSettings = [
-        .strictMemorySafety(),
-        .enableUpcomingFeature("ExistentialAny"),
-        .enableUpcomingFeature("InternalImportsByDefault"),
-        .enableUpcomingFeature("MemberImportVisibility"),
-        .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-        .enableUpcomingFeature("InferIsolatedConformances"),
-        .enableExperimentalFeature("Lifetimes"),
-        .treatAllWarnings(as: .error),
-    ]
+for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+        ]
 }
