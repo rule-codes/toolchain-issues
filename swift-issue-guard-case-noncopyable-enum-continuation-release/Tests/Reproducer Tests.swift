@@ -6,6 +6,14 @@ struct Reproducer {
 
     static let runs = 40
 
+    static var beforeFix: Bool {
+        #if compiler(>=6.5)
+            return false
+        #else
+            return true
+        #endif
+    }
+
     static func bugFires() -> Bool? {
         let source = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
@@ -129,9 +137,17 @@ struct Reproducer {
             Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
             return
         }
-        withKnownIssue("rule-codes/toolchain-issues#108") {
-            #expect(fired == false)
-        }
+        #if os(Windows)
+            if Self.beforeFix, !fired {
+                print("not applicable: the early release does not end the program on Windows (\(Self.runs) clean runs)")
+                return
+            }
+        #endif
+        withKnownIssue(
+            "rule-codes/toolchain-issues#108",
+            { #expect(fired == false) },
+            when: { Self.beforeFix }
+        )
     }
 }
 
