@@ -1,2 +1,4 @@
 emit-sil -Xllvm -sil-print-pass-name
-emit-sil -Xllvm -sil-print-function={function}
+emit-sil -Xllvm -sil-disable-pass=sil-moved-async-var-dbginfo-propagator
+emit-sil -Xllvm -sil-disable-pass=mandatory-temp-rvalue-elimination
+c -Xllvm -sil-disable-pass=sil-moved-async-var-dbginfo-propagator
