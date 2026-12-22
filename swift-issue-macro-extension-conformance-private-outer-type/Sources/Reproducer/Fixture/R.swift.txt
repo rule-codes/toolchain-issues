@@ -1,0 +1,8 @@
+protocol Coded { static var coder: Int { get } }
+@attached(member, names: named(Lend)) macro M() = #externalMacro(module: "Plugin", type: "M")
+@attached(extension, conformances: Coded) macro C() = #externalMacro(module: "Plugin", type: "C")
+
+// With `private` removed, or with `enum Lend` written by hand, the package builds.
+@M private struct Outer {}
+
+private func use() { _ = Outer.Lend.Input.coder }

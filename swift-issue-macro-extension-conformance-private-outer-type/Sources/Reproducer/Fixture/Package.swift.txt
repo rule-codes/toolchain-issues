@@ -1,0 +1,12 @@
+// swift-tools-version:6.2
+import PackageDescription
+import CompilerPluginSupport
+
+let package = Package(
+    name: "M97",
+    platforms: [.macOS(.v13)],
+    targets: [
+        .macro(name: "Plugin"),
+        .target(name: "App", dependencies: ["Plugin"]),
+    ]
+)
