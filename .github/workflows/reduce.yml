@@ -10,6 +10,7 @@ name: Reduce
 #   change.diff  optional: applied with git apply to the dependency, or else to the root
 #   command      optional: the build command (default: native build of TARGET with TRAITS)
 #   flags        optional: more flags for the build command
+#   run.ps1      optional: a script that takes the place of the build (Windows), with its own notices
 # Each leg ends with a notice that names the case and its outcome: ok, fail
 # (with the exit status) or hang (the limit was reached). Before a hung build
 # is stopped, the leg prints the command line of every compiler process still
@@ -22,7 +23,7 @@ on:
         description: "Case folders under reduction/cases, separated by spaces."
         required: true
       platform:
-        description: "windows, linux or macos."
+        description: "windows, windows-2022 (the image of the Windows sweep), linux or macos."
         required: false
         default: "windows"
       target:
@@ -62,8 +63,8 @@ jobs:
   windows:
     name: ${{ matrix.case }} · Windows
     needs: plan
-    if: ${{ inputs.platform == 'windows' }}
-    runs-on: windows-latest
+    if: ${{ startsWith(inputs.platform, 'windows') }}
+    runs-on: ${{ inputs.platform == 'windows-2022' && 'windows-2022' || 'windows-latest' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false

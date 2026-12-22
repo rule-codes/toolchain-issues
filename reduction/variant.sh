@@ -37,6 +37,12 @@ if [ -f "$dir/dependency" ]; then
   (cd "$work" && swift package config set-mirror --original "https://github.com/$dependency" --mirror "$patched")
 fi
 
+# A case's own run.ps1 takes the place of the build: it gets the checked-out package.
+if [ -f "$dir/run.ps1" ]; then
+  LIMIT="$LIMIT" pwsh -NoProfile -File "$dir/run.ps1" -Work "$(cygpath -w "$work")" -Case "$CASE"
+  exit
+fi
+
 if [ "${RUNNER_OS}" = Windows ]; then scratch=C:/b; else scratch="$RUNNER_TEMP/b"; fi
 if [ -f "$dir/command" ]; then
   read -r -a command < <(tr -d '\r' < "$dir/command")
