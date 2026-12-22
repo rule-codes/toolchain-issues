@@ -7,6 +7,14 @@ import Testing
 @Suite
 struct Reproducer {
 
+    static var beforeFix: Bool {
+        #if compiler(>=6.5)
+            return false
+        #else
+            return true
+        #endif
+    }
+
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         static func stage(_ directory: URL, plugin: Bool) throws {
             func write(_ text: String, _ path: String) throws {
@@ -109,6 +117,9 @@ struct Reproducer {
             }
             let result = run(swift, ["build"], in: subject.appendingPathComponent("p"), seconds: 900)
             if !result.timedOut && !result.crashed && result.status == 0 { return false }
+            if !result.timedOut && !result.crashed && result.output.contains("cyclic dependency between packages") {
+                return false
+            }
             let silent = !result.output.contains("error:")
             guard !result.timedOut, silent, result.crashed || result.status == 1 || result.status < 0 else {
                 Issue.record("the build failed another way (exit \(result.status), timed out: \(result.timedOut)):\n\(result.output.suffix(3000))")
@@ -189,7 +200,11 @@ struct Reproducer {
             Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
             return
         }
-        withKnownIssue("rule-codes/toolchain-issues#119") { #expect(fired == false) }
+        withKnownIssue(
+            "rule-codes/toolchain-issues#119",
+            { #expect(fired == false) },
+            when: { Self.beforeFix }
+        )
     }
 }
 
