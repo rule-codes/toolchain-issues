@@ -1,0 +1,57 @@
+#if canImport(Darwin)
+    import Darwin
+#elseif canImport(Glibc)
+    import Glibc
+#elseif canImport(Musl)
+    import Musl
+#elseif os(Windows)
+    import WinSDK
+#endif
+import Synchronization
+
+typealias Original = @convention(c) (UnsafeMutableRawPointer?) -> Void
+typealias Hook = @convention(c) (UnsafeMutableRawPointer?, Original?) -> Void
+
+let mainCount = Atomic<Int>(0)
+let globalCount = Atomic<Int>(0)
+
+let mainHook: Hook = { job, original in
+    mainCount.add(1, ordering: .relaxed)
+    original?(job)
+}
+let globalHook: Hook = { job, original in
+    globalCount.add(1, ordering: .relaxed)
+    original?(job)
+}
+
+func address(of name: String) -> UnsafeMutableRawPointer? {
+    #if canImport(Darwin)
+        return dlsym(UnsafeMutableRawPointer(bitPattern: -2), name)
+    #elseif os(Windows)
+        guard let runtime = "swift_Concurrency.dll".withCString({ GetModuleHandleA($0) }),
+            let symbol = GetProcAddress(runtime, name)
+        else { return nil }
+        return unsafeBitCast(symbol, to: UnsafeMutableRawPointer.self)
+    #else
+        // RTLD_DEFAULT is the null handle here.
+        return dlsym(nil, name)
+    #endif
+}
+
+func slot(_ name: String) -> UnsafeMutablePointer<Hook?> {
+    guard let address = address(of: name) else {
+        print("missing: \(name)")
+        exit(3)
+    }
+    return address.assumingMemoryBound(to: Hook?.self)
+}
+
+slot("swift_task_enqueueMainExecutor_hook").pointee = mainHook
+slot("swift_task_enqueueGlobal_hook").pointee = globalHook
+
+@MainActor func onMain() {}
+
+for _ in 0..<30 {
+    await Task.detached { await onMain() }.value
+}
+print("main \(mainCount.load(ordering: .relaxed)) global \(globalCount.load(ordering: .relaxed))")

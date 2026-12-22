@@ -70,6 +70,7 @@ let folders = [
     "swift-issue-region-isolation-sending-closure-isolated-parameter",
     "swift-issue-runtime-demangle-deep-generic-type-stack-overflow",
     "swift-issue-runtime-generic-sending-closure-task-dealloc",
+    "swift-issue-runtime-main-executor-enqueue-hook-uncalled",
     "swift-issue-runtime-nested-conditional-copyable-exponential-check",
     "swift-issue-runtime-value-generic-nested-generic-metadata",
     "swift-issue-sendnonsendable-iife-borrowing-init-crash",
