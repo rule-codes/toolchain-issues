@@ -22,7 +22,7 @@ on:
         description: "Case folders under reduction/cases, separated by spaces."
         required: true
       platform:
-        description: "windows or linux."
+        description: "windows, linux or macos."
         required: false
         default: "windows"
       target:
@@ -37,6 +37,10 @@ on:
         description: "Seconds each build may run."
         required: false
         default: "900"
+      xcode:
+        description: "The Xcode a macos run uses."
+        required: false
+        default: "27.3"
 
 permissions:
   contents: read
@@ -101,6 +105,35 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Build
+        shell: bash
+        env:
+          CASE: ${{ matrix.case }}
+          TARGET: ${{ inputs.target }}
+          TRAITS: ${{ inputs.traits }}
+          LIMIT: ${{ inputs.limit }}
+        run: bash reduction/variant.sh
+
+  macos:
+    name: ${{ matrix.case }} · macOS
+    needs: plan
+    if: ${{ inputs.platform == 'macos' }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # The organization's macOS runners are shared: leave room for the rest of it.
+      max-parallel: 2
+      matrix:
+        case: ${{ fromJson(needs.plan.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode
+        env:
+          XCODE_VERSION: ${{ inputs.xcode }}
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
       - name: Build
         shell: bash
         env:

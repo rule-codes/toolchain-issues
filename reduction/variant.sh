@@ -42,7 +42,8 @@ else
 fi
 flags=()
 [ -f "$dir/flags" ] && read -r -a flags < <(tr -d '\r' < "$dir/flags")
-command+=("${flags[@]}" --scratch-path "$scratch")
+# macOS has bash 3.2, where an empty array under `set -u` is an error.
+command+=(${flags[@]+"${flags[@]}"} --scratch-path "$scratch")
 
 swift --version
 # SwiftPM's resolve sometimes fails on Windows for no reason in the case: it gets a second try.
