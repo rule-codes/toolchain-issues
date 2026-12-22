@@ -5,6 +5,9 @@
 # as a hang, default 300).
 set -uo pipefail
 
+# jq ends its lines with a carriage return on Windows, and no name or commit matches with one.
+jq() { command jq "$@" | tr -d '\r'; }
+
 dir="reduction/cases/$CASE"
 work="$RUNNER_TEMP/case"
 checkout() { # <owner/name> <commit> <folder>
@@ -57,6 +60,7 @@ if [ -f "$dir/before" ]; then
     branch=$(jq -r --arg i "$id" '.pins[] | select(.identity == $i) | .state.branch' "$resolved")
     repo=$(ls -d "$scratch/repositories/$id-"* | head -n 1)
     commit=$(git -C "$repo" rev-list -1 --before="$before" "refs/heads/$branch")
+    [ -n "$commit" ] || { echo "::error title=$CASE::no commit of $id before $before"; exit 2; }
     echo "$id $branch at $commit"
     jq --arg i "$id" --arg c "$commit" '(.pins[] | select(.identity == $i) | .state.revision) = $c' "$resolved" > "$resolved.new"
     mv "$resolved.new" "$resolved"
@@ -147,16 +151,26 @@ if [ "$outcome" = hang ] && [ -s "$RUNNER_TEMP/stalled.txt" ]; then
   else
     phases=(emit-silgen emit-sil emit-irgen emit-ir emit-assembly c)
   fi
+  function=""
   for phase in "${phases[@]}"; do
+    # {function} in a phase is the last function that the phase before it named (-Xllvm -sil-print-pass-name).
+    phase=${phase//'{function}'/$function}
     result=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/reduction/phase.ps1")" \
       -File "$(cygpath -w "$RUNNER_TEMP/stalled.txt")" -Phase "$phase" -Limit "${PHASE_LIMIT:-240}" -Directory "$(cygpath -w "$work")" \
       -Output "$(cygpath -w "$RUNNER_TEMP/phase.log")")
     echo "::notice title=$CASE -$phase::$(tr -d '\r\n' <<< "$result" | cut -c1-250)"
     if [ -s "$RUNNER_TEMP/phase.log" ]; then
+      function=$(grep -oE 'Function: \S+' "$RUNNER_TEMP/phase.log" | tail -n 1 | cut -d' ' -f2 | tr -d '\r')
+      echo "::notice title=$CASE last pass::$(grep -E 'Run (module pass )?#' "$RUNNER_TEMP/phase.log" | tail -n 1 | tr -d '\r')"
       echo "::group::standard error of -$phase (last ${PHASE_LINES:-400} lines)"
       tail -n "${PHASE_LINES:-400}" "$RUNNER_TEMP/phase.log" | cut -c1-1000
       echo "::endgroup::"
     fi
     rm -f "$RUNNER_TEMP/phase.log"
   done
+fi
+
+# A case may hold a one-off script that cuts the stalled module down, with the stalled command line and a folder to work in.
+if [ "$outcome" = hang ] && [ -f "$dir/reduce.py" ]; then
+  python "$dir/reduce.py" "$(cygpath -w "$RUNNER_TEMP/stalled.txt")" "$(cygpath -w "$RUNNER_TEMP/reduce")"
 fi

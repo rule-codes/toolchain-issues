@@ -1,1 +1,2 @@
 emit-sil -Xllvm -sil-print-pass-name
+emit-sil -Xllvm -sil-print-function={function}
