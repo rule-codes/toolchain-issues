@@ -95,6 +95,7 @@ let folders = [
     "swift-issue-spm-implied-trait-conditional-dependency",
     "swift-issue-spm-manifest-cache-environment-recompile",
     "swift-issue-spm-plugin-package-cycle-crash",
+    "swift-issue-spm-swiftbuild-dynamic-product-reexport-link",
     "swift-issue-spm-swiftbuild-noop-planning-cost",
     "swift-issue-spm-swiftbuild-toolset-flags-reach-host-macro",
     "swift-issue-spm-swiftbuild-triple-arm64e-ignored",
