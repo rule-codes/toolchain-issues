@@ -38,6 +38,7 @@ let folders = [
     "swift-issue-embedded-specialized-witness-table-stdlib-associated-conformance",
     "swift-issue-embedded-top-level-await-missing-concurrency-module-abort",
     "swift-issue-extension-table-uint16-datalength-overflow",
+    "swift-issue-guard-case-noncopyable-enum-continuation-release",
     "swift-issue-irgen-apply-argument-thin-function-large-struct",
     "swift-issue-irgen-embedded-generic-actor-executor-deleted-witness",
     "swift-issue-irgen-null-type-nested-typed-throws",

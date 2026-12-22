@@ -1,0 +1,16 @@
+enum Step: ~Copyable {
+    case element(Int, CheckedContinuation<Int, Never>)
+    case wait
+}
+
+func resume(_ step: consuming Step) {
+    guard case .element(_, let continuation) = consume step else { return }
+    print("guard")
+    continuation.resume(returning: 7)
+}
+
+@main struct Main {
+    static func main() async {
+        print(await withCheckedContinuation { resume(.element(1, $0)) })
+    }
+}
