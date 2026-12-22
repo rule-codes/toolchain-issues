@@ -1,8 +1,9 @@
 # rule-codes/toolchain-issues#90: resolves the package many times from local checkouts, as a Windows sweep does,
-# with Windows Error Reporting's local dumps on, and names the stack of each crash in a notice. A run's log and
+# with SwiftPM under cdb, and names the stack of each crash in a notice. A run's log and
 # artifacts need not be readable where the case is read, so every result is a notice. variant.sh calls it with the
-# checked-out package. Environment: LIMIT, the seconds the resolves may take.
-param([string]$Work, [string]$Case)
+# checked-out package. -PageHeap turns Windows' full page heap on for swift-package.exe, so that a write past a
+# block stops where it happens. Environment: LIMIT, the seconds the resolves may take.
+param([string]$Work, [string]$Case, [switch]$PageHeap)
 $ErrorActionPreference = 'Continue'
 function Notice($title, $text) {
     $escaped = $text.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
@@ -11,13 +12,11 @@ function Notice($title, $text) {
 $limit = 2400; if ($env:LIMIT) { $limit = [int]$env:LIMIT }
 git config --global core.longpaths true
 
-$dumps = 'C:\dumps'
-New-Item -ItemType Directory -Force $dumps | Out-Null
-$key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
-New-Item -Path $key -Force | Out-Null
-Set-ItemProperty $key DumpFolder $dumps -Type ExpandString
-Set-ItemProperty $key DumpType 2 -Type DWord
-Set-ItemProperty $key DumpCount 10 -Type DWord
+$debuggers = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64"
+$cdb = "$debuggers\cdb.exe"
+if (-not (Test-Path $cdb)) { Notice 'debugger' 'no cdb.exe on this image'; exit 2 }
+$bin = Split-Path (Get-Command swift.exe).Source
+$symbols = "srv*C:\sym*https://msdl.microsoft.com/download/symbols;$bin"
 
 Set-Location $Work
 $seen = @()
@@ -42,43 +41,39 @@ New-Item -ItemType Directory -Force .swiftpm\configuration | Out-Null
 @{ object = $mirrors; version = 1 } | ConvertTo-Json -Depth 4 | Set-Content .swiftpm\configuration\mirrors.json
 Remove-Item Package.resolved
 
+if ($PageHeap) { & "$debuggers\gflags.exe" /p /enable swift-package.exe /full | Out-Null }
+# The debugger runs its commands only when SwiftPM stops on an exception; -hd keeps the ordinary heap.
+$commands = '.echo CRASH; .lastevent; .exr -1; r; u @rip L4; kn 60; q'
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $count = 0
-$crashes = @()
-while ($count -lt 60 -and $crashes.Count -lt 3 -and $clock.Elapsed.TotalSeconds -lt $limit) {
+$crashes = 0
+$failures = @()
+while ($count -lt 200 -and $crashes -lt 2 -and $clock.Elapsed.TotalSeconds -lt $limit) {
     Remove-Item -Recurse -Force C:\b, Package.resolved -ErrorAction SilentlyContinue
-    swift package resolve --scratch-path C:/b *> C:\resolve.log
+    $null | & $cdb -g -G -hd -y $symbols -c $commands "$bin\swift-package.exe" resolve --scratch-path C:/b *> C:\resolve.log
     $status = $LASTEXITCODE
     $count++
-    if ($status -ne 0) {
-        $last = Get-Content C:\resolve.log -Tail 1
-        $crashes += "resolve $count status $status after: $last"
+    $lines = @(Get-Content C:\resolve.log)
+    $hit = $lines | Select-String -Pattern '^CRASH$' | Select-Object -First 1
+    if (-not $hit) {
+        if ($status -ne 0) { $failures += "resolve $count status $status after: $($lines[-1])" }
+        continue
     }
-}
-Start-Sleep 20
-$files = @(Get-ChildItem $dumps -Filter *.dmp -ErrorAction SilentlyContinue)
-$swift = (swift --version | Select-Object -First 1)
-Notice 'resolves' "$count resolves, $($crashes.Count) failed, $($files.Count) dumps, $($mirrors.Count) mirrored checkouts; $swift`n$($crashes -join "`n")"
-
-$cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
-if ($files.Count -eq 0) { exit 0 }
-if (-not (Test-Path $cdb)) { Notice 'debugger' "no cdb.exe on this image; dumps: $($files.Name -join ' ')"; exit 0 }
-$bin = Split-Path (Get-Command swift.exe).Source
-$symbols = "srv*C:\sym*https://msdl.microsoft.com/download/symbols;$bin"
-$i = 0
-foreach ($file in ($files | Select-Object -First 3)) {
-    $i++
-    $out = & $cdb -z $file.FullName -y $symbols -c ".exr -1; .ecxr; r; u @rip L4; kn 60; q" 2>&1 | Out-String
-    $out = $out | swift demangle | Out-String
-    Write-Output "::group::cdb $($file.Name)"; Write-Output $out; Write-Output '::endgroup::'
-    $lines = $out -split "`n" | ForEach-Object { $_.TrimEnd() }
-    $record = $lines | Where-Object { $_ -match '^(ExceptionAddress|\s*ExceptionCode|Attempt to|\s*Parameter)' }
-    $at = ($lines | Select-String -Pattern 'Child-SP' | Select-Object -First 1).LineNumber
+    $crashes++
+    $start = [Math]::Max(0, $hit.LineNumber - 1)
+    $out = $lines[$start..($lines.Count - 1)] | swift demangle | Out-String
+    Write-Output "::group::cdb resolve $count"; Write-Output $out; Write-Output '::endgroup::'
+    $all = $out -split "`n" | ForEach-Object { $_.TrimEnd() }
+    $record = $all | Where-Object { $_ -match '^(Last event|ExceptionAddress|\s*ExceptionCode|Attempt to|\s*Parameter)' }
+    $at = ($all | Select-String -Pattern 'Child-SP' | Select-Object -First 1).LineNumber
     $stack = @()
-    if ($at) { $stack = $lines[$at..([Math]::Min($at + 59, $lines.Count - 1))] | ForEach-Object { $_ -replace '^([0-9a-f]+) [0-9a-f`]+ [0-9a-f`]+ +', '$1 ' } | Where-Object { $_ -match '^[0-9a-f]+ ' } }
-    $text = "$($file.Name)`n$($record -join "`n")`n$($stack -join "`n")"
+    if ($at) { $stack = $all[$at..([Math]::Min($at + 59, $all.Count - 1))] | ForEach-Object { $_ -replace '^([0-9a-f]+) [0-9a-f`]+ [0-9a-f`]+ +', '$1 ' } | Where-Object { $_ -match '^[0-9a-f]+ ' } }
+    $before = $lines[[Math]::Max(0, $start - 3)..[Math]::Max(0, $start - 1)]
+    $text = "resolve $count, after:`n$($before -join "`n")`n$($record -join "`n")`n$($stack -join "`n")"
     if ($text.Length -gt 4000) {
-        Notice "stack $i" $text.Substring(0, 4000)
-        Notice "stack $i rest" $text.Substring(4000, [Math]::Min(4000, $text.Length - 4000))
-    } else { Notice "stack $i" $text }
+        Notice "stack $crashes" $text.Substring(0, 4000)
+        Notice "stack $crashes rest" $text.Substring(4000, [Math]::Min(4000, $text.Length - 4000))
+    } else { Notice "stack $crashes" $text }
 }
+$swift = (swift --version | Select-Object -First 1)
+Notice 'resolves' "$count resolves under cdb, $crashes stopped on an exception, $($failures.Count) other failures, $($mirrors.Count) mirrored checkouts; $swift`n$($failures -join "`n")"
