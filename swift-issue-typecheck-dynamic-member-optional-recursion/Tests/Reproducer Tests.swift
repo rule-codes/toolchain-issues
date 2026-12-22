@@ -1,0 +1,154 @@
+import Testing
+
+#if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
+    import Foundation
+#endif
+#if canImport(Glibc)
+    import Glibc
+#elseif canImport(Musl)
+    import Musl
+#elseif canImport(Darwin)
+    import Darwin
+#endif
+
+@Suite
+struct Reproducer {
+
+    static let diagnostic = "value of type 'Int' has no member 'x'"
+
+    #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
+        static func bugFires() -> Bool? {
+            let source = URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/Reproducer/Repro.swift.txt")
+            let work = FileManager.default.temporaryDirectory
+                .appendingPathComponent("issue-68-\(ProcessInfo.processInfo.processIdentifier)")
+            // swiftlint:disable:next no_try_optional
+            defer { try? FileManager.default.removeItem(at: work) }
+            do {
+                try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+                let reproduction = try String(contentsOf: source, encoding: .utf8)
+                let control = reproduction.replacingOccurrences(of: "Wrapped.A?", with: "Wrapped.A")
+                try reproduction.write(to: work.appendingPathComponent("repro.swift"), atomically: true, encoding: .utf8)
+                try control.write(to: work.appendingPathComponent("control.swift"), atomically: true, encoding: .utf8)
+            } catch {
+                Issue.record("could not stage the reproduction: \(error)")
+                return nil
+            }
+            guard let launcher = tool("swiftc") else {
+                Issue.record("no swiftc to run")
+                return nil
+            }
+            let control = run(launcher, ["-swift-version", "6", "-typecheck", "control.swift"], in: work, seconds: 120)
+            if control.timedOut || !control.output.contains(diagnostic) {
+                Issue.record("the control did not end with its diagnostic (exit \(control.status)):\n\(control.output.suffix(3000))")
+                return nil
+            }
+            let result = run(launcher, ["-swift-version", "6", "-typecheck", "repro.swift"], in: work, seconds: 60)
+            if result.timedOut { return true }
+            if result.output.contains(diagnostic) { return false }
+            Issue.record("swiftc ended without the expected diagnostic (exit \(result.status)):\n\(result.output.suffix(3000))")
+            return nil
+        }
+
+        static func tool(_ name: String) -> (URL, [String])? {
+            #if os(Windows)
+                let separator: Character = ";"
+                let candidates = ["\(name).exe", name]
+            #else
+                let separator: Character = ":"
+                let candidates = [name]
+            #endif
+            let environment = ProcessInfo.processInfo.environment
+            for directory in (environment["PATH"] ?? environment["Path"] ?? "").split(separator: separator) {
+                for candidate in candidates {
+                    let url = URL(fileURLWithPath: String(directory)).appendingPathComponent(candidate)
+                    if FileManager.default.fileExists(atPath: url.path) && FileManager.default.isExecutableFile(atPath: url.path) {
+                        return (url, [])
+                    }
+                }
+            }
+            #if os(macOS)
+                return (URL(fileURLWithPath: "/usr/bin/xcrun"), [name])
+            #else
+                return nil
+            #endif
+        }
+
+        static func run(
+            _ launcher: (URL, [String]),
+            _ arguments: [String],
+            in directory: URL,
+            seconds: Double
+        )
+            -> (status: Int32, output: String, timedOut: Bool)
+        {
+            let log = directory.appendingPathComponent("output-\(UUID().uuidString).txt")
+            guard FileManager.default.createFile(atPath: log.path, contents: nil),
+                let handle = try? FileHandle(forWritingTo: log)
+            else { return (-1, "could not create \(log.path)", false) }
+            let process = Process()
+            process.executableURL = launcher.0
+            process.arguments = launcher.1 + arguments
+            process.currentDirectoryURL = directory
+            process.environment = withToolchainRuntime(ProcessInfo.processInfo.environment)
+            process.standardOutput = handle
+            process.standardError = handle
+            do { try process.run() } catch { return (-1, "could not launch \(launcher.0.path): \(error)", false) }
+            let deadline = Date().addingTimeInterval(seconds)
+            while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
+            let timedOut = process.isRunning
+            if timedOut {
+                #if os(Windows)
+                    process.terminate()
+                #else
+                    kill(process.processIdentifier, SIGKILL)
+                #endif
+            }
+            process.waitUntilExit()
+            // swiftlint:disable:next no_try_optional
+            try? handle.close()
+            let output = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+            return (process.terminationStatus, output, timedOut)
+        }
+    #else
+        static func bugFires() -> Bool? {
+            Issue.record("this platform can't launch a tool from a test")
+            return nil
+        }
+    #endif
+
+    @Test
+    func reproducer() {
+        guard let fired = Self.bugFires() else {
+            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+            return
+        }
+        withKnownIssue(
+            "rule-codes/toolchain-issues#68",
+            { #expect(fired == false) },
+            when: { true }
+        )
+    }
+}
+
+#if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
+    func withToolchainRuntime(_ environment: [String: String]) -> [String: String] {
+        #if os(macOS)
+            for directory in (environment["PATH"] ?? "").split(separator: ":") {
+                let swiftc = URL(fileURLWithPath: String(directory)).appendingPathComponent("swiftc")
+                guard FileManager.default.isExecutableFile(atPath: swiftc.path) else { continue }
+                let resolved = swiftc.resolvingSymlinksInPath()
+                guard !resolved.path.contains(".app/Contents/Developer") else { return environment }
+                let runtime = resolved.deletingLastPathComponent().deletingLastPathComponent()
+                    .appendingPathComponent("lib/swift/macosx")
+                guard FileManager.default.fileExists(atPath: runtime.appendingPathComponent("libswiftCore.dylib").path)
+                else { return environment }
+                var environment = environment
+                environment["DYLD_LIBRARY_PATH"] = runtime.path
+                return environment
+            }
+        #endif
+        return environment
+    }
+#endif

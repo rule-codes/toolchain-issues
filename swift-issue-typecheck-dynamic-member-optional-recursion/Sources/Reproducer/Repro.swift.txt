@@ -1,0 +1,11 @@
+@dynamicMemberLookup
+protocol P { associatedtype A: P }
+extension P {
+    static subscript<M>(dynamicMember k: KeyPath<S<Self>, M>) -> M { fatalError() }
+}
+@dynamicMemberLookup
+struct S<V: P> {
+    subscript<M>(dynamicMember k: KeyPath<S<V.A>, M>) -> M { fatalError() }
+}
+extension Optional: P where Wrapped: P { typealias A = Wrapped.A? }
+func f(g: Int?) { _ = (g ?? 0).x }
