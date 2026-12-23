@@ -1,1 +1,1 @@
-swift build --build-tests --build-system native
+swift test --build-system native
