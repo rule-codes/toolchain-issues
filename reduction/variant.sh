@@ -144,6 +144,14 @@ elapsed=$(( $(date +%s) - start ))
 echo "::group::build log (last 60 lines)"
 tail -n 60 "$log"
 echo "::endgroup::"
+if [ "$status" -ne 0 ] && [ -z "$outcome" ]; then
+  # A compiler that crashes prints its assertion and stack long before the build ends.
+  echo "::group::first crash or error"
+  grep -m 3 -n -E 'Assertion|Stack dump|LLVM ERROR|Fatal error|error:' "$log" | cut -c1-400
+  first=$(grep -m 1 -n -E 'Assertion|Stack dump|LLVM ERROR|Fatal error' "$log" | cut -d: -f1)
+  [ -n "$first" ] && sed -n "$((first > 5 ? first - 5 : 1)),$((first + 60))p" "$log" | cut -c1-1500
+  echo "::endgroup::"
+fi
 if [ -z "$outcome" ]; then
   if [ "$status" -eq 0 ]; then outcome=ok; else outcome="fail $status"; fi
 fi
