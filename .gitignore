@@ -1,15 +1,43 @@
-.DS_Store
+# ========== CANONICAL (auto-synced, do not edit) ==========
+# This file is generated - do not edit by hand.
+
 *~
+.DS_Store
+
+Package.resolved
+DerivedData/
 Thumbs.db
 
+# Top-level entries (opt-in only)
+# A repository of reproducers holds one folder per bug, the records and
+# the reduction cases beside them, and the tool that checks them.
+/*
+!/swift-issue-*/
+!/records/
+!/reduction/
+!/Tooling/
+!/.github/
+!/Package.swift
+!/LICENSE
+!/LICENSE.md
+!/LICENSE-COMMERCIAL.md
+!/README.md
+!/UPSTREAM-PROCEDURE.md
+!/.gitignore
+
+# Swift Package Manager
 .build/
 .swiftpm/
 .benchmarks/
-DerivedData/
-Package.resolved
 
-*.pdf
+# Tool state: dot-directories are denied at EVERY depth, not just the
+# root. /.github is re-included after.
+**/.*/
+!/.github/
 
+# Closed semantic capability admissions
+!**/.benchmarks/
+!**/.snapshots/
+!**/Fixtures/MANIFEST.md
 
-# SwiftLint Remote Config Cache
-.swiftlint/RemoteConfigCache
+# ========== END CANONICAL ==========
