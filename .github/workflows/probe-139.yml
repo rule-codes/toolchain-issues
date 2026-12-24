@@ -1,6 +1,6 @@
 name: probe-139
 
-# Temporary: reduces the compiler crash of rule-codes/toolchain-issues#139. It goes once the case is filed.
+# Temporary: builds delivery on Windows after the repair for rule-codes/toolchain-issues#139. It goes once read.
 
 on:
   push:
@@ -14,29 +14,26 @@ jobs:
   probe:
     name: probe / windows
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
         with:
           swift-version: "6.4"
           cache-snapshot: false
-      - name: Compile the variants
+      - name: Build and test delivery
         shell: bash
         run: |
-          echo '@frozen public struct H: Equatable { public init() {} }' > implicit.swift
-          echo '@frozen public struct H: Equatable, Sendable { public init() {} }' > explicit.swift
-          head='public import A
-          public protocol Root: SendableMetatype {}
-          public protocol Mid: Root {}
-          public protocol Top: Mid {}'
-          printf '%s\nextension H: Top {}\nextension H: Root {}\nextension H: Mid {}\n' "$head" > three.swift
-          printf '%s\nextension H: Root {}\nextension H: Top {}\n' "$head" > rootfirst.swift
-          printf '%s\nextension H: Top {}\nextension H: Root {}\n' "$head" > two.swift
-          printf '%s\nextension H: Top {}\n' "$head" > one.swift
-          for a in implicit explicit; do
-            mkdir -p $a
-            swiftc -emit-module -parse-as-library -module-name A -emit-module-path $a/A.swiftmodule $a.swift
-            for b in three rootfirst two one; do
-              if swiftc -typecheck -I $a $b.swift > out.log 2>&1; then echo "RESULT $a $b passes"; else echo "RESULT $a $b fails"; grep -m3 -E "Assertion|error:" out.log | cut -c1-300 || true; fi
-            done
-          done
+          git config --global core.longpaths true
+          git clone -q --depth 1 https://github.com/rule-works/delivery C:/d
+          cd C:/d
+          git log -1 --format=%H
+          status=0
+          swift build --build-system native --scratch-path C:/b --build-tests > C:/build.log 2>&1 || status=$?
+          echo "RESULT build $status"
+          grep -n -E -A12 "error:|Assertion failed|While " C:/build.log | cut -c1-600 | head -150 || true
+          if [ $status = 0 ]; then
+            swift test --build-system native --scratch-path C:/b > C:/test.log 2>&1 || status=$?
+            echo "RESULT test $status"
+            grep -E "Test run|error:|recorded an issue|Executed" C:/test.log | cut -c1-600 | head -40 || true
+          fi
+          exit $status
