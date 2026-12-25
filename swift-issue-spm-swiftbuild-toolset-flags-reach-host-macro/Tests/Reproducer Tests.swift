@@ -4,11 +4,6 @@ import Testing
     import Foundation
 #endif
 
-// With SwiftPM's default build system (`swiftbuild`), a toolset's `swiftCompiler.extraCLIOptions` reach
-// a package's host macro target; with `--build-system native` they do not. The record is the issue
-// named in ../ISSUE. The test stages the smallest package with a macro target and builds it with both
-// build systems. A build that is neither the record's failure nor a clean build is recorded, never skipped.
-
 @Suite
 struct Reproducer {
 
@@ -18,7 +13,6 @@ struct Reproducer {
         static func bugFires() -> Bool? {
             let work = FileManager.default.temporaryDirectory
                 .appendingPathComponent("issue-85-\(ProcessInfo.processInfo.processIdentifier)")
-            // REASON: best-effort cleanup of a scratch directory.
             defer { try? FileManager.default.removeItem(at: work) }
             let files: [String: String] = [
                 "Package.swift": """
@@ -65,7 +59,14 @@ struct Reproducer {
                 return nil
             }
             let native = run(launcher, ["build", "--build-system", "native", "--toolset", "toolset.json"], in: work, seconds: 900)
-            guard !native.timedOut, native.status == 0 else {
+            #if os(Windows)
+                let controlHolds =
+                    native.status != 0 && !native.output.contains(message)
+                    && native.output.contains("the flag did not reach the destination target")
+            #else
+                let controlHolds = native.status == 0
+            #endif
+            guard !native.timedOut, controlHolds else {
                 Issue.record("the native build, the control, did not succeed (exit \(native.status)):\n\(native.output.suffix(3000))")
                 return nil
             }
@@ -76,7 +77,6 @@ struct Reproducer {
             return nil
         }
 
-        /// The launcher for a tool: the executable on PATH, or on macOS `xcrun <name>`.
         static func tool(_ name: String) -> (URL, [String])? {
             #if os(Windows)
                 let separator: Character = ";"
@@ -125,7 +125,6 @@ struct Reproducer {
             let timedOut = process.isRunning
             if timedOut { process.terminate() }
             process.waitUntilExit()
-            // REASON: the log is read best-effort after the child has exited.
             try? handle.close()
             let output = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
             return (process.terminationStatus, output, timedOut)
