@@ -24,24 +24,11 @@ jobs:
           swift-version: "6.4.4"
           check-latest: 7c39808fcf6694055bc42db4a73293994cccab98
           cache-snapshot: false
-      - name: Stacks
+      - name: Test
         shell: bash
         run: |
-          mkdir -p C:/d && cd C:/d
-          for depth in 100 150 200 240; do
-            for kib in 64 128 256; do
-              open=$(printf 'N<%.0s' $(seq $depth)); close=$(printf '>%.0s' $(seq $depth))
-              printf 'import Foundation\nstruct N<T> {}\nfunc make() -> Any.Type { [%sInt%s].self }\nlet done = DispatchSemaphore(value: 0)\nlet thread = Thread { _ = ObjectIdentifier(make()); print("resolved"); done.signal() }\nthread.stackSize = %s * 1024\nthread.start()\ndone.wait()\n' "$open" "$close" $kib > main.swift
-              s=0; swiftc -Onone -module-name main main.swift -o d.exe > log 2>&1 || s=$?; echo "RESULT depth $depth stack $kib swiftc $s"
-              if [ $s = 0 ]; then r=0; timeout 60 ./d.exe > out 2>&1 || r=$?; echo "RESULT depth $depth stack $kib run $r $(head -c 100 out)"; fi
-            done
-          done
-      - name: Thunk
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p C:/h && cp swift-issue-typed-throws-expect-async-private-error-thunk/Sources/Reproducer/Repro.swift.txt C:/h/repro.swift && cd C:/h
-          library="$(cygpath -u "$SDKROOT")/../../Library"
-          testing=$(cd "$library" && ls -d Testing*)
-          s=0; swiftc -I "$(cygpath -w "$library/$testing/usr/lib/swift/windows")" -plugin-path "$(cygpath -w "$(dirname "$(command -v swiftc)")")" -c -parse-as-library repro.swift -o repro.o > log 2>&1 || s=$?; echo "RESULT thunk $s"
-          tr -d '\r' < log | grep -vE "0x[0-9a-f]{16}" | cut -c1-400 | grep -v '^ *$' | head -60 || true
+          status=0
+          swift test --build-system native --scratch-path C:/b > C:/test.log 2>&1 || status=$?
+          echo "RESULT test $status"
+          tr -d '\r' < C:/test.log | grep -E -A20 "recorded an issue|Test run with|Fatal error" | cut -c1-600 | head -300 || true
+          exit $status

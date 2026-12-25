@@ -7,7 +7,10 @@ import Testing
 @Suite
 struct Reproducer {
 
-    static let markers: [String] = ["IetHTrzo_yts5Error_pIegHTrzo_TR"]
+    static let markers: [String] = [
+        "IetHTrzo_yts5Error_pIegHTrzo_TR",
+        "throw operand type does not match error result type of function",
+    ]
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         static func bugFires() -> Bool? {

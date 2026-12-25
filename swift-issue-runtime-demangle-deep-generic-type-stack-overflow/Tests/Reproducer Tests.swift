@@ -4,16 +4,16 @@ import Testing
     import Foundation
 #endif
 
-// rule-codes/toolchain-issues#107. The runtime builds the metadata of a type from its
-// mangled name with one recursion of `decodeMangledType` and `decodeGenericArgs` per
-// level of generic nesting. A type nested 500 levels deep then overflows a 512 KiB
-// thread stack, the size of a Swift concurrency thread on macOS. The program below is
-// built at run time, because the type is 500 levels deep, and runs OUT OF PROCESS.
-
 @Suite
 struct RuntimeDemangleDeepGenericTypeStackOverflowReproducer {
 
-    static let depth = 500
+    #if os(Windows)
+        static let depth = 200
+        static let stack = 256
+    #else
+        static let depth = 500
+        static let stack = 512
+    #endif
 
     static var program: String {
         let type = String(repeating: "N<", count: depth) + "Int" + String(repeating: ">", count: depth)
@@ -23,14 +23,13 @@ struct RuntimeDemangleDeepGenericTypeStackOverflowReproducer {
             func make() -> Any.Type { [\(type)].self }
             let done = DispatchSemaphore(value: 0)
             let thread = Thread { _ = ObjectIdentifier(make()); print("resolved"); done.signal() }
-            thread.stackSize = 512 * 1024
+            thread.stackSize = \(stack) * 1024
             thread.start()
             done.wait()
 
             """
     }
 
-    /// `true` when the program died on a signal, `false` when it resolved the type, `nil` when inconclusive.
     static func bugFires() -> Bool? {
         #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
             let pid = ProcessInfo.processInfo.processIdentifier
@@ -80,6 +79,9 @@ struct RuntimeDemangleDeepGenericTypeStackOverflowReproducer {
             run.waitUntilExit()
 
             if run.terminationReason == .uncaughtSignal { return true }
+            #if os(Windows)
+                if run.terminationStatus == Int32(bitPattern: 0xC000_00FD) { return true }
+            #endif
             if run.terminationStatus == 0 && outputText.contains("resolved") { return false }
             Issue.record("the program ended without a verdict (exit \(run.terminationStatus)):\n\(outputText.suffix(3000))")
             return nil
@@ -101,9 +103,6 @@ struct RuntimeDemangleDeepGenericTypeStackOverflowReproducer {
 }
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
-    /// On macOS, a program built by a toolchain other than Xcode's still loads the system's
-    /// Swift runtime. When the `swiftc` on PATH belongs to such a toolchain, point the loader
-    /// at its runtime. Elsewhere, and for Xcode's toolchain, the environment is unchanged.
     func withToolchainRuntime(_ environment: [String: String]) -> [String: String] {
         #if os(macOS)
             for directory in (environment["PATH"] ?? "").split(separator: ":") {
@@ -123,7 +122,6 @@ struct RuntimeDemangleDeepGenericTypeStackOverflowReproducer {
         return environment
     }
 
-    /// `/usr/bin/env` does not exist on Windows. There, the tool is found on Path instead.
     func resolveEnv(_ process: Process) {
         #if os(Windows)
             guard process.executableURL?.path.hasSuffix("/usr/bin/env") == true,
@@ -142,7 +140,6 @@ struct RuntimeDemangleDeepGenericTypeStackOverflowReproducer {
         #endif
     }
 
-    /// A program's file name: on Windows it ends in .exe.
     func programName(_ base: String) -> String {
         #if os(Windows)
             return "\(base).exe"
