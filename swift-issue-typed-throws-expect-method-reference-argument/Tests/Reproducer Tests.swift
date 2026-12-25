@@ -53,6 +53,26 @@ struct Reproducer {
                     "-I", library.appendingPathComponent("\(testing)/usr/lib/swift/windows").path,
                     "-plugin-path", swiftc.deletingLastPathComponent().path,
                 ]
+            #elseif os(macOS)
+                func found(_ arguments: [String]) -> URL? {
+                    let result = run(
+                        (URL(fileURLWithPath: "/usr/bin/xcrun"), []),
+                        arguments,
+                        in: FileManager.default.temporaryDirectory,
+                        seconds: 60
+                    )
+                    let path = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return result.status == 0 ? URL(fileURLWithPath: path) : nil
+                }
+                guard let platform = found(["--sdk", "macosx", "--show-sdk-platform-path"]),
+                    let compiler = found(["--find", "swiftc"])
+                else { return [] }
+                return [
+                    "-F", platform.appendingPathComponent("Developer/Library/Frameworks").path,
+                    "-plugin-path",
+                    compiler.deletingLastPathComponent().deletingLastPathComponent()
+                        .appendingPathComponent("lib/swift/host/plugins/testing").path,
+                ]
             #else
                 return []
             #endif
