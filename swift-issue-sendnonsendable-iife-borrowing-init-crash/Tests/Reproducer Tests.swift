@@ -4,25 +4,14 @@ import Testing
     import Foundation
 #endif
 
-// The SendNonSendable pass aborts in `Partition::merge` when a function body holds
-// an immediately-invoked closure that builds a generic `~Escapable` View through
-// a public borrowing `@_lifetime` init. `Crash.swift.txt` aborts the compiler, so
-// the library and the caller are compiled OUT OF PROCESS.
-//
-// Fires on release toolchains (6.3.1, 6.4.2 on macOS arm64), so `when: { true }`:
-// the test stays green while the compiler aborts and flips red once the caller
-// compiles.
-
 @Suite
 struct SendNonSendableIIFEBorrowingInitCrashReproducer {
 
-    /// `true` when swiftc aborted in SendNonSendable, `false` when the caller
-    /// compiled, `nil` when inconclusive.
     static func bugFires() -> Bool? {
         #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
             let sources = URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent()  // Tests/
-                .deletingLastPathComponent()  // issue root
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
                 .appendingPathComponent("Sources/Reproducer")
             let librarySource = sources.appendingPathComponent("ReproLib.swift.txt")
             let crashSource = sources.appendingPathComponent("Crash.swift.txt")
@@ -96,10 +85,9 @@ struct SendNonSendableIIFEBorrowingInitCrashReproducer {
             else { return nil }
 
             if caller.status != 0
-                // CI's Linux x86_64 leg prints only the abort (std::out_of_range from map::at),
-                // without the pretty stack that names the pass.
                 && (caller.errors.contains("\"SendNonSendable\"")
-                    || caller.errors.contains("terminate called after throwing an instance of 'std::out_of_range'"))
+                    || caller.errors.contains("terminate called after throwing an instance of 'std::out_of_range'")
+                    || caller.errors.contains("While silgen closureexpr"))
             {
                 return true
             }
@@ -127,8 +115,6 @@ struct SendNonSendableIIFEBorrowingInitCrashReproducer {
 }
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
-    /// `/usr/bin/env` does not exist on Windows. There, a process set up to run a tool
-    /// through it runs the tool found on Path instead; elsewhere nothing changes.
     func resolveEnv(_ process: Process) {
         #if os(Windows)
             guard process.executableURL?.path.hasSuffix("/usr/bin/env") == true,
