@@ -4,21 +4,10 @@ import Testing
     import Foundation
 #endif
 
-// SwiftPM's default build system (Swift Build): a no-op `swift build` costs many times what
-// `--build-system native` costs on the same graph; the time goes to graph loading and
-// "Planning build", not to the compiler.
-// The record is the issue named in ../ISSUE. The test writes a graph of local packages
-// (package i takes packages i+1, i+2 and i+3; the root executable takes P0), builds it with
-// each build system, and times a no-op build of each, out of process. A build that fails is
-// recorded, never skipped.
-
 @Suite
 struct Reproducer {
 
-    /// 150 packages: on Linux with 6.4.4 a no-op takes about 10 seconds with Swift Build and
-    /// 0.4 seconds with the native build system.
     static let packages = 150
-    /// The bug fires when Swift Build's no-op takes more than this many times native's.
     static let factor = 5.0
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
@@ -26,7 +15,7 @@ struct Reproducer {
             func write(_ text: String, _ path: String) throws {
                 let url = directory.appendingPathComponent(path)
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try text.write(to: url, atomically: true, encoding: .utf8)
+                try text.write(to: url, atomically: false, encoding: .utf8)
             }
             for index in 0..<packages {
                 let next = (1...3).map { index + $0 }.filter { $0 < packages }
@@ -57,7 +46,6 @@ struct Reproducer {
             try write("import P0\nprint(v0)\n", "root/Sources/root/main.swift")
         }
 
-        /// A full build, then the time of the second of two no-op builds, with one build system.
         static func noOp(_ swift: (URL, [String]), _ system: String, in root: URL) -> Double? {
             let arguments = ["build", "--build-system", system, "--scratch-path", ".build-\(system)"]
             for _ in 0..<2 {
@@ -79,7 +67,6 @@ struct Reproducer {
         static func bugFires() -> Bool? {
             let work = FileManager.default.temporaryDirectory
                 .appendingPathComponent("issue-76-\(ProcessInfo.processInfo.processIdentifier)")
-            // REASON: best-effort cleanup of a scratch directory.
             // swiftlint:disable:next no_try_optional
             defer { try? FileManager.default.removeItem(at: work) }
             do {
@@ -100,7 +87,6 @@ struct Reproducer {
             return swiftbuild > factor * max(native, 0.5)
         }
 
-        /// The launcher for a tool: the executable on PATH, or on macOS `xcrun <name>`.
         static func tool(_ name: String) -> (URL, [String])? {
             #if os(Windows)
                 let separator: Character = ";"
@@ -150,7 +136,6 @@ struct Reproducer {
             let timedOut = process.isRunning
             if timedOut { process.terminate() }
             process.waitUntilExit()
-            // REASON: the log is read best-effort after the child has exited.
             // swiftlint:disable:next no_try_optional
             try? handle.close()
             let output = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
@@ -177,10 +162,6 @@ struct Reproducer {
 }
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
-    /// On macOS, a program built by a toolchain other than Xcode's still loads the system's
-    /// Swift runtime, so a snapshot run would test the system's runtime, not the snapshot's.
-    /// When the `swiftc` on PATH belongs to such a toolchain, point the loader at its runtime.
-    /// Elsewhere, and for Xcode's toolchain, the environment is returned unchanged.
     func withToolchainRuntime(_ environment: [String: String]) -> [String: String] {
         #if os(macOS)
             for directory in (environment["PATH"] ?? "").split(separator: ":") {

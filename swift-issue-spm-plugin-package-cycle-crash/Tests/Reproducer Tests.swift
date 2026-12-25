@@ -20,7 +20,7 @@ struct Reproducer {
             func write(_ text: String, _ path: String) throws {
                 let url = directory.appendingPathComponent(path)
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try text.write(to: url, atomically: true, encoding: .utf8)
+                try text.write(to: url, atomically: false, encoding: .utf8)
             }
             try write(
                 """

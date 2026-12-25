@@ -4,11 +4,6 @@ import Testing
     import Foundation
 #endif
 
-// rule-codes/toolchain-issues#115. Under -strict-memory-safety, the warning "expression
-// uses unsafe constructs" on a property wrapper attribute over an unsafe pointer has the
-// fix-it `unsafe ` after the `@`. `@unsafe W var p` does not parse. The test reads the
-// fix-it from the compiler's llvm-style output, applies it, and parses the result.
-
 @Suite
 struct StrictMemorySafetyPropertyWrapperUnsafeFixitReproducer {
 
@@ -33,8 +28,6 @@ struct StrictMemorySafetyPropertyWrapperUnsafeFixitReproducer {
         #endif
     }
 
-    /// `true` when the fix-it gives code that does not parse, `false` when it parses or no
-    /// fix-it is offered, `nil` when inconclusive.
     static func bugFires() -> Bool? {
         #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
             let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -58,9 +51,8 @@ struct StrictMemorySafetyPropertyWrapperUnsafeFixitReproducer {
             guard let check = swiftc(["-typecheck", "-strict-memory-safety", "-diagnostic-style", "llvm", original.path])
             else { return nil }
 
-            // A diagnostic in llvm style is three lines: the message, the source line and the
-            // caret, then one line per fix-it with its text at the fix-it's column.
-            let lines = check.output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            let lines = check.output.replacingOccurrences(of: "\r\n", with: "\n")
+                .split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
             let diagnostic = /:3:(\d+): warning: expression uses unsafe constructs/
             guard
                 let index = lines.firstIndex(where: { $0.contains(diagnostic) }),
@@ -71,7 +63,8 @@ struct StrictMemorySafetyPropertyWrapperUnsafeFixitReproducer {
                 !lines[index + 3].contains(": ")
             else { return false }
             let insertion = String(lines[index + 3].dropFirst(column - 1))
-            var sourceLines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            var sourceLines = text.replacingOccurrences(of: "\r\n", with: "\n")
+                .split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
             let line = sourceLines[2]
             let cut = line.index(line.startIndex, offsetBy: column - 1)
             sourceLines[2] = String(line[..<cut]) + insertion + String(line[cut...])
@@ -99,7 +92,6 @@ struct StrictMemorySafetyPropertyWrapperUnsafeFixitReproducer {
 }
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
-    /// `/usr/bin/env` does not exist on Windows. There, the tool is found on Path instead.
     func resolveEnv(_ process: Process) {
         #if os(Windows)
             guard process.executableURL?.path.hasSuffix("/usr/bin/env") == true,

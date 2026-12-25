@@ -1,12 +1,19 @@
-// Exits 1 ("bug fired") when `swift package update` cannot move a branch dependency
-// to the revision that declares the trait the root asks for, 0 when it moves, 2 when
-// the fixture cannot be staged.
 import Foundation
 
 func run(_ arguments: [String], in directory: URL, environment: [String: String] = [:]) -> (status: Int32, output: String) {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     process.arguments = arguments
+    #if os(Windows)
+        let path = ProcessInfo.processInfo.environment["Path"] ?? ProcessInfo.processInfo.environment["PATH"] ?? ""
+        for folder in path.split(separator: ";") {
+            let candidate = URL(fileURLWithPath: String(folder)).appendingPathComponent("\(arguments[0]).exe")
+            guard FileManager.default.fileExists(atPath: candidate.path) else { continue }
+            process.executableURL = candidate
+            process.arguments = Array(arguments.dropFirst())
+            break
+        }
+    #endif
     process.currentDirectoryURL = directory
     var env = ProcessInfo.processInfo.environment
     for (key, value) in environment { env[key] = value }
@@ -42,7 +49,6 @@ let base = FileManager.default.temporaryDirectory
     .appendingPathComponent("issue-79-\(ProcessInfo.processInfo.processIdentifier)")
 let dependency = base.appendingPathComponent("B")
 let root = base.appendingPathComponent("root")
-// REASON: best-effort cleanup of a scratch folder.
 // swiftlint:disable:next no_try_optional
 defer { try? FileManager.default.removeItem(at: base) }
 
@@ -68,7 +74,7 @@ func rootManifest(traits: Bool) -> String {
     """
     // swift-tools-version: 6.1
     import PackageDescription
-    let package = Package(name: "root", dependencies: [.package(url: "file://\(dependency.path)", branch: "main"\(traits ? ", traits: [\"T\"]" : ""))], targets: [.executableTarget(name: "root", dependencies: ["B"])])
+    let package = Package(name: "root", dependencies: [.package(url: "\(dependency.absoluteString)", branch: "main"\(traits ? ", traits: [\"T\"]" : ""))], targets: [.executableTarget(name: "root", dependencies: ["B"])])
     """
 }
 
