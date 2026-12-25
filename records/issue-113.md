@@ -118,3 +118,30 @@ Seen on the main snapshot of 2026-12-11 (macOS arm64), and on the 6.5.x snapshot
 ### Filing record
 
 _No response_
+
+### Compiler trial, 25 December 2026
+
+The compiler was built from `swiftlang/swift` main 6228f6664b2322eb531f7f50b416650618600585 with `llvm-project` 4d92bf1d64f1820138e6faf94397b4ced88e1488 (Linux x86_64, release with assertions), once without and once with [issue-113-same-element.patch](issue-113-same-element.patch). Everything in this section was observed on those two builds, unless it says inferred. Nothing was posted upstream.
+
+**The cause named above is right, but incomplete.** The requirement reaches `Requirement::checkRequirement` as `U == each T`, with the pack on the second side. To expand only a pack on the first side, as the other kinds do, would not have fixed the minimal reproduction. The patch expands a pack on either side when the other side is not a pack.
+
+| Case | Without the patch | With the patch |
+|---|---|---|
+| `S<Int, Int>`, the minimal reproduction | refused | compiles |
+| `S<Int, Int, Int>`, two elements | refused | compiles |
+| `S<Int>`, an empty pack | refused | compiles |
+| `(each T).Element == U` with `S<Int, [Int], Set<Int>>` | refused | compiles |
+| `S<Int, String>`, `S<Int, Int, String>`, `S<Int, String, Int>` | refused | refused; the message now names the wrong element: "requires the types 'String' and 'Int' be equivalent" |
+| `(each T).Element == U` with `S<Int, [Int], Set<String>>` | refused | refused |
+
+**What the patch does not fix.** Each of these fails with and without it, except the last, which could not be reached before:
+
+1. An expression that makes the constraint solver check the requirement: an initializer call such as `Choice<Int, A, B>(options: (A(), B()))`, or a generic call that needs a conditional conformance `extension S: Q where repeat each T == U`. `ConstraintSystem::addConstraint` turns the requirement into one `Bind` between the pack and the scalar. A fix probably needs a constraint that waits until the pack is known (inferred).
+2. Forwarding in a generic context: `S<V, repeat each E>` where `repeat each E == V` already holds is refused with "requires the types 'each E' and 'V' be equivalent".
+3. The runtime. A program that prints `S<Int, Int, Int>.self` compiles and then crashes: "failed type lookup for main.S<Swift.Int, Pack{Swift.Int, Swift.Int}>: Cannot demangle a free-standing pack". The same program without the requirement, or with `repeat each T: Equatable`, runs. The compiler emits the scalar as the subject of the requirement (`lib/IRGen/GenMeta.cpp`), and the check in `stdlib/public/runtime/ProtocolConformance.cpp` compares a type with a type or a pack with a pack, never a type with a pack. A fix in the runtime would not reach systems that already ship an older one (inferred).
+
+So the patch is a correct first part, not the feature: a flat choice over a pack in coder and http-router stays blocked.
+
+**The compiler's own tests, with the patch.** Everything under `test` except `Unit`, `SourceKit` and `benchmark`, and under `validation-test` the folders `Sema`, `SIL`, `SILGen`, `NameBinding`, `Parse`, `IRGen`, `crashers` and `crashers_fixed`: 23,842 tests, of which 19,954 passed, 73 failed as expected, 3,784 are not supported on this platform and 31 failed. The same 31 fail on the build without the patch. The C++ unit tests, the SourceKit tests and the other validation tests did not run. The patch adds one test, `test/Generics/parameter-pack-same-element-concrete-arguments.swift`: it passes with the patch and fails without it.
+
+**The upstream draft above needs a change before it can be posted.** Its last two sentences about the cause ("so it compares the whole pack with the scalar type. I read this in the source and have not tested a fix.") should say that a fix was tested, that the pack can be on either side, and that the solver and the runtime need work too. Posting still needs Coen's yes.

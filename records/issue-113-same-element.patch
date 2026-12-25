@@ -1,0 +1,69 @@
+diff --git a/lib/AST/Requirement.cpp b/lib/AST/Requirement.cpp
+index e41f2f42bb..aa09bb0094 100644
+--- a/lib/AST/Requirement.cpp
++++ b/lib/AST/Requirement.cpp
+@@ -181,11 +181,26 @@ CheckRequirementResult Requirement::checkRequirement(
+ 
+     return CheckRequirementResult::RequirementFailure;
+ 
+-  case RequirementKind::SameType:
+-    if (firstType->isEqual(getSecondType()))
++  case RequirementKind::SameType: {
++    auto secondType = getSecondType();
++    auto *firstPack = firstType->getAs<PackType>();
++    auto *secondPack = secondType->getAs<PackType>();
++
++    // A same-element requirement has a pack on exactly one side: each element
++    // of the pack must equal the scalar type. The requirement machine may order
++    // either side first.
++    if (firstPack && !secondPack)
++      return expandPackRequirement(firstPack);
++
++    if (secondPack && !firstPack)
++      return Requirement(RequirementKind::SameType, secondType, firstType)
++          .checkRequirement(subReqs, allowMissing, isolatedConformances);
++
++    if (firstType->isEqual(secondType))
+       return CheckRequirementResult::Success;
+ 
+     return CheckRequirementResult::RequirementFailure;
++  }
+ 
+   case RequirementKind::SameShape:
+     if (firstType->getReducedShape() ==
+diff --git a/test/Generics/parameter-pack-same-element-concrete-arguments.swift b/test/Generics/parameter-pack-same-element-concrete-arguments.swift
+new file mode 100644
+index 0000000000..f690466454
+--- /dev/null
++++ b/test/Generics/parameter-pack-same-element-concrete-arguments.swift
+@@ -0,0 +1,30 @@
++// RUN: %target-typecheck-verify-swift -enable-experimental-feature SameElementRequirements
++
++// REQUIRES: swift_feature_SameElementRequirements
++
++struct SameElement<U, each T> where repeat each T == U {}
++// expected-note@-1 4 {{requirement specified as 'U' == 'each T'}}
++
++_ = SameElement<Int>.self
++_ = SameElement<Int, Int>.self
++_ = SameElement<Int, Int, Int>.self
++
++_ = SameElement<Int, String>.self
++// expected-error@-1 {{'SameElement' requires the types 'String' and 'Int' be equivalent}}
++_ = SameElement<Int, Int, String>.self
++// expected-error@-1 {{'SameElement' requires the types 'String' and 'Int' be equivalent}}
++_ = SameElement<Int, String, Int>.self
++// expected-error@-1 {{'SameElement' requires the types 'String' and 'Int' be equivalent}}
++
++struct NotSameElement<U, each T> {
++  typealias X = SameElement<U, repeat each T>
++  // expected-error@-1 {{'SameElement' requires the types 'each T' and 'U' be equivalent}}
++}
++
++struct SameAssociatedType<U, each T: Sequence> where repeat (each T).Element == U {}
++// expected-note@-1 {{requirement specified as 'U' == '(each T).Element'}}
++
++_ = SameAssociatedType<Int, [Int], Set<Int>>.self
++
++_ = SameAssociatedType<Int, [Int], Set<String>>.self
++// expected-error@-1 {{'SameAssociatedType' requires the types}}
