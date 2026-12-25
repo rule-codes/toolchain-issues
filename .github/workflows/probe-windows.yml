@@ -24,36 +24,24 @@ jobs:
           swift-version: "6.4.4"
           check-latest: 7c39808fcf6694055bc42db4a73293994cccab98
           cache-snapshot: false
-      - name: Depths
+      - name: Stacks
         shell: bash
         run: |
           mkdir -p C:/d && cd C:/d
-          for depth in 100 200 300 350 400 450 480; do
-            open=$(printf 'N<%.0s' $(seq $depth)); close=$(printf '>%.0s' $(seq $depth))
-            printf 'import Foundation\nstruct N<T> {}\nfunc make() -> Any.Type { [%sInt%s].self }\nlet done = DispatchSemaphore(value: 0)\nlet thread = Thread { _ = ObjectIdentifier(make()); print("resolved"); done.signal() }\nthread.stackSize = 512 * 1024\nthread.start()\ndone.wait()\n' "$open" "$close" > main.swift
-            s=0; swiftc -Onone -module-name main main.swift -o d$depth.exe > log 2>&1 || s=$?; echo "RESULT depth $depth swiftc $s"
-            if [ $s = 0 ]; then r=0; ./d$depth.exe > out 2>&1 || r=$?; echo "RESULT depth $depth run $r $(head -c 100 out)"; fi
+          for depth in 100 150 200 240; do
+            for kib in 64 128 256; do
+              open=$(printf 'N<%.0s' $(seq $depth)); close=$(printf '>%.0s' $(seq $depth))
+              printf 'import Foundation\nstruct N<T> {}\nfunc make() -> Any.Type { [%sInt%s].self }\nlet done = DispatchSemaphore(value: 0)\nlet thread = Thread { _ = ObjectIdentifier(make()); print("resolved"); done.signal() }\nthread.stackSize = %s * 1024\nthread.start()\ndone.wait()\n' "$open" "$close" $kib > main.swift
+              s=0; swiftc -Onone -module-name main main.swift -o d.exe > log 2>&1 || s=$?; echo "RESULT depth $depth stack $kib swiftc $s"
+              if [ $s = 0 ]; then r=0; timeout 60 ./d.exe > out 2>&1 || r=$?; echo "RESULT depth $depth stack $kib run $r $(head -c 100 out)"; fi
+            done
           done
-      - name: Toolset
+      - name: Thunk
         if: always()
         shell: bash
         run: |
-          mkdir -p C:/t/Sources/M C:/t/Sources/L && cd C:/t
-          printf '// swift-tools-version: 6.0\nimport CompilerPluginSupport\nimport PackageDescription\nlet package = Package(name: "P", targets: [.macro(name: "M"), .target(name: "L", dependencies: ["M"])])\n' > Package.swift
-          printf '#if DESTINATION_ONLY\n#error("a destination-only flag reached the host macro target")\n#endif\n@main struct M { static func main() {} }\n' > Sources/M/M.swift
-          printf '#if !DESTINATION_ONLY\n#error("the flag did not reach the destination target")\n#endif\npublic let l = 0\n' > Sources/L/L.swift
-          printf '{ "schemaVersion": "1.0", "swiftCompiler": { "extraCLIOptions": ["-DDESTINATION_ONLY"] } }\n' > toolset.json
-          for system in native swiftbuild; do
-            s=0; swift build -v --build-system $system --scratch-path C:/t/b-$system --toolset toolset.json > log 2>&1 || s=$?; echo "RESULT $system $s"
-            tr -d '\r' < log | grep -E "error|warning|toolset" | cut -c1-300 | head -20 || true
-            tr -d '\r' < log | grep -E "swiftc|swift-frontend|swift-driver" | grep -E -o "DESTINATION_ONLY|-module-name [A-Za-z0-9_-]+" | paste -sd' ' | cut -c1-600 || true
-          done
-      - name: Test
-        if: always()
-        shell: bash
-        run: |
-          status=0
-          swift test --build-system native --scratch-path C:/b --filter 'iife_borrowing|typed_throws_expect' > C:/test.log 2>&1 || status=$?
-          echo "RESULT test $status"
-          tr -d '\r' < C:/test.log | grep -E -A40 "recorded an issue|Test run with|Fatal error" | cut -c1-600 | head -300 || true
-          exit $status
+          mkdir -p C:/h && cp swift-issue-typed-throws-expect-async-private-error-thunk/Sources/Reproducer/Repro.swift.txt C:/h/repro.swift && cd C:/h
+          library="$(cygpath -u "$SDKROOT")/../../Library"
+          testing=$(cd "$library" && ls -d Testing*)
+          s=0; swiftc -I "$(cygpath -w "$library/$testing/usr/lib/swift/windows")" -plugin-path "$(cygpath -w "$(dirname "$(command -v swiftc)")")" -c -parse-as-library repro.swift -o repro.o > log 2>&1 || s=$?; echo "RESULT thunk $s"
+          tr -d '\r' < log | grep -vE "0x[0-9a-f]{16}" | cut -c1-400 | grep -v '^ *$' | head -60 || true
