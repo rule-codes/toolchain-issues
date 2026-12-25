@@ -4,29 +4,29 @@ import Testing
     import Foundation
 #endif
 
-// Embedded Swift -Onone: the outlined destroy of an enum tuple payload calls an unspecialized generic ~Copyable deinit.
-// The record is the issue named in ../ISSUE; the reproduction is
-// Sources/Reproducer/Repro.swift.txt, run out of process. A failure that carries none
-// of the record's markers is recorded, never skipped: the bug changed.
-
 @Suite
 struct Reproducer {
 
     static let markers: [String] = ["hasValidSignatureForEmbedded"]
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
-        static func bugFires() -> Bool? {
+        enum Verdict {
+            case tested(fired: Bool)
+            case notApplicable(String)
+        }
+
+        static func verdict() -> Verdict? {
             let source = URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Sources/Reproducer/Repro.swift.txt")
             let work = FileManager.default.temporaryDirectory
                 .appendingPathComponent("issue-84-\(ProcessInfo.processInfo.processIdentifier)")
-            // REASON: best-effort cleanup of a scratch directory.
             // swiftlint:disable:next no_try_optional
             defer { try? FileManager.default.removeItem(at: work) }
             do {
                 try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
                 try FileManager.default.copyItem(at: source, to: work.appendingPathComponent("repro.swift"))
+                try "let x = 1\n".write(to: work.appendingPathComponent("control.swift"), atomically: true, encoding: .utf8)
             } catch {
                 Issue.record("could not stage the reproduction: \(error)")
                 return nil
@@ -35,18 +35,24 @@ struct Reproducer {
                 Issue.record("no swiftc to run")
                 return nil
             }
-            let result = run(launcher, ["-enable-experimental-feature", "Embedded", "-wmo", "-parse-as-library", "-Onone", "-c", "repro.swift", "-o", "repro.o"], in: work, seconds: 600)
+            func compile(_ file: String) -> (status: Int32, output: String, timedOut: Bool) {
+                run(launcher, ["-enable-experimental-feature", "Embedded", "-wmo", "-parse-as-library", "-Onone", "-c", file, "-o", "out.o"], in: work, seconds: 600)
+            }
+            let control = compile("control.swift")
+            if control.status != 0 {
+                return .notApplicable("this toolchain cannot compile Embedded Swift for the host:\n\(control.output.suffix(1000))")
+            }
+            let result = compile("repro.swift")
             if result.timedOut {
                 Issue.record("swiftc ran past its time limit")
                 return nil
             }
-            if markers.contains(where: result.output.contains) { return true }
-            if result.status == 0 { return false }
+            if markers.contains(where: result.output.contains) { return .tested(fired: true) }
+            if result.status == 0 { return .tested(fired: false) }
             Issue.record("swiftc failed without the record's markers (exit \(result.status)):\n\(result.output.suffix(3000))")
             return nil
         }
 
-        /// The launcher for a tool: the executable on PATH, or on macOS `xcrun <name>`.
         static func tool(_ name: String) -> (URL, [String])? {
             #if os(Windows)
                 let separator: Character = ";"
@@ -96,38 +102,42 @@ struct Reproducer {
             let timedOut = process.isRunning
             if timedOut { process.terminate() }
             process.waitUntilExit()
-            // REASON: the log is read best-effort after the child has exited.
             // swiftlint:disable:next no_try_optional
             try? handle.close()
             let output = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
             return (process.terminationStatus, output, timedOut)
         }
+
+        @Test
+        func reproducer() {
+            switch Self.verdict() {
+            case nil:
+                Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
+
+            case .notApplicable(let reason):
+                #if os(Linux)
+                    Issue.record("no verdict: the Linux toolchain should compile Embedded Swift, and its control did not: \(reason)")
+                #else
+                    print("not applicable: \(reason)")
+                #endif
+
+            case .tested(let fired):
+                withKnownIssue(
+                    "rule-codes/toolchain-issues#84",
+                    { #expect(fired == false) },
+                    when: { true }
+                )
+            }
+        }
     #else
-        static func bugFires() -> Bool? {
+        @Test
+        func reproducer() {
             Issue.record("this platform can't launch a tool from a test")
-            return nil
         }
     #endif
-
-    @Test
-    func reproducer() {
-        guard let fired = Self.bugFires() else {
-            Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
-            return
-        }
-        withKnownIssue(
-            "rule-codes/toolchain-issues#84",
-            { #expect(fired == false) },
-            when: { true }
-        )
-    }
 }
 
 #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
-    /// On macOS, a program built by a toolchain other than Xcode's still loads the system's
-    /// Swift runtime, so a snapshot run would test the system's runtime, not the snapshot's.
-    /// When the `swiftc` on PATH belongs to such a toolchain, point the loader at its runtime.
-    /// Elsewhere, and for Xcode's toolchain, the environment is returned unchanged.
     func withToolchainRuntime(_ environment: [String: String]) -> [String: String] {
         #if os(macOS)
             for directory in (environment["PATH"] ?? "").split(separator: ":") {
