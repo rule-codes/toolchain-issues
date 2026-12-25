@@ -1,6 +1,6 @@
 name: probe-139
 
-# Temporary: builds delivery on Windows after the repair for rule-codes/toolchain-issues#139. It goes once read; second run.
+# Temporary: builds delivery on Windows after the repair for rule-codes/toolchain-issues#139. It goes once read; third run.
 
 on:
   push:
