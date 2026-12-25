@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           status=0
-          swift test --build-system native --scratch-path C:/b --filter 'toolset_flags|noop_planning|plugin_package_cycle|branch_dependency|unsafe_fixit' > C:/test.log 2>&1 || status=$?
+          swift test --build-system native --scratch-path C:/b --filter 'toolset_flags|noop_planning|plugin_package_cycle|branch_dependency|unsafe_fixit|typed_throws_expect' > C:/test.log 2>&1 || status=$?
           echo "RESULT test $status"
           tr -d '\r' < C:/test.log | grep -E -A40 "recorded an issue|✘|×|Test run with|Fatal error|Crash" | cut -c1-600 | head -300 || true
           exit $status
