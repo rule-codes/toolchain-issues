@@ -37,16 +37,18 @@ jobs:
           mkdir -p C:/d && cd C:/d
           open=$(printf 'N<%.0s' $(seq 500)); close=$(printf '>%.0s' $(seq 500))
           printf 'import Foundation\nstruct N<T> {}\nfunc make() -> Any.Type { [%sInt%s].self }\nprint(make())\n' "$open" "$close" > main.swift
-          swiftc -Onone -module-name main main.swift -o d.exe > log 2>&1; echo "RESULT swiftc $?"
+          s=0; swiftc -Onone -module-name main main.swift -o d.exe > log 2>&1 || s=$?; echo "RESULT swiftc $s"
           tr -d '\r' < log | grep -vE "0x[0-9a-f]{16}" | cut -c1-300 | grep -v '^ *$' | head -40 || true
       - name: SendNonSendable
+        if: always()
         shell: bash
         run: |
           mkdir -p C:/s && cp swift-issue-sendnonsendable-iife-borrowing-init-crash/Sources/Reproducer/ReproLib.swift.txt C:/s/ReproLib.swift && cp swift-issue-sendnonsendable-iife-borrowing-init-crash/Sources/Reproducer/Crash.swift.txt C:/s/main.swift && cd C:/s
-          swiftc -emit-module -parse-as-library -module-name ReproLib -swift-version 6 -enable-experimental-feature Lifetimes ReproLib.swift -emit-module-path ReproLib.swiftmodule -o ReproLib.o > lib.log 2>&1; echo "RESULT library $?"
-          swiftc -c -swift-version 6 -Onone -enable-experimental-feature Lifetimes -I . main.swift -o main.o > log 2>&1; echo "RESULT caller $?"
+          s=0; swiftc -emit-module -parse-as-library -module-name ReproLib -swift-version 6 -enable-experimental-feature Lifetimes ReproLib.swift -emit-module-path ReproLib.swiftmodule -o ReproLib.o > lib.log 2>&1 || s=$?; echo "RESULT library $s"
+          s=0; swiftc -c -swift-version 6 -Onone -enable-experimental-feature Lifetimes -I . main.swift -o main.o > log 2>&1 || s=$?; echo "RESULT caller $s"
           tr -d '\r' < log | grep -vE "0x[0-9a-f]{16}" | cut -c1-300 | grep -v '^ *$' | head -60 || true
       - name: Test
+        if: always()
         shell: bash
         run: |
           status=0
