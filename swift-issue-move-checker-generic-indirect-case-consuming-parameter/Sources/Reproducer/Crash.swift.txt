@@ -1,0 +1,2 @@
+enum E<T> { indirect case c(Int) }
+func f(_ e: consuming E<Int>) { _ = e }
