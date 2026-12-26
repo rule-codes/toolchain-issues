@@ -43,6 +43,7 @@ let folders = [
     "swift-issue-guard-case-noncopyable-enum-continuation-release",
     "swift-issue-irgen-apply-argument-thin-function-large-struct",
     "swift-issue-irgen-embedded-generic-actor-executor-deleted-witness",
+    "swift-issue-irgen-enum-payload-size-offset-truncated",
     "swift-issue-irgen-null-type-nested-typed-throws",
     "swift-issue-irgen-task-closure-typed-throws-nontrivial-error",
     "swift-issue-irgen-typed-throws-closure-untyped-parameter",

@@ -107,8 +107,11 @@ func resolveEnv(_ process: Process) {
             print("built (bug did not fire)")
             exit(0)
         }
+        let output = "\(internalImport.output)\n\(publicImport.output)"
+        let errors = output.split(separator: "\n").filter { $0.contains("error:") }
+            .map { String($0.prefix(300)) }.joined(separator: "\n")
         FileHandle.standardError.write(
-            Data("unexpected build failure:\n\(internalImport.output)\n\(publicImport.output)\n".utf8)
+            Data("unexpected build failure:\n\(output)\nerror lines:\n\(errors.suffix(2500))\n".utf8)
         )
         exit(2)
     } catch {

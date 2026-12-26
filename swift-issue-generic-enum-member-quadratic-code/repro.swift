@@ -1,10 +1,11 @@
 // An enum with N generic parameters, each constrained to a protocol, with one case and one
 // closure-returning static property per case. The same enum with concrete payloads is the
-// control. Writes both for N = 20, 40, 80 and 160, compiles each with `swiftc -c`, and prints
-// the compile time and the object size.
+// control. Writes both for N = 20, 40 and 80, compiles each with `swiftc -c`, and prints the
+// compile time and the object size. N stays below 127, from where the generic enum meets
+// another fault (issue 164).
 //
 // Exit code:
-//   1  — bug fired  (the generic object grows more than three times from N = 80 to N = 160)
+//   1  — bug fired  (the generic object grows more than three times from N = 40 to N = 80)
 //   0  — bug absent
 //   2  — no verdict (a compile failed)
 
@@ -72,7 +73,7 @@ else {
     exit(2)
 }
 var sizes: [Int: Int] = [:]
-for count in [20, 40, 80, 160] {
+for count in [20, 40, 80] {
     guard let size = compile(count: count, generic: true, in: directory, with: swiftc),
         compile(count: count, generic: false, in: directory, with: swiftc) != nil
     else {
@@ -82,6 +83,6 @@ for count in [20, 40, 80, 160] {
     sizes[count] = size
 }
 try? FileManager.default.removeItem(at: directory)
-let fired = Double(sizes[160] ?? 0) > 3 * Double(sizes[80] ?? 0)
+let fired = Double(sizes[80] ?? 0) > 3 * Double(sizes[40] ?? 0)
 print(fired ? "quadratic: the bug fires" : "linear: the bug does not fire")
 exit(fired ? 1 : 0)
