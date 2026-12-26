@@ -114,6 +114,7 @@ let folders = [
     "swift-issue-swiftlint-synthesized-initializer-fix-beyond-lint",
     "swift-issue-testing-foundation-overlay-package-system-module",
     "swift-issue-testing-suite-in-generic-type-or-protocol",
+    "swift-issue-testing-xunit-name-unescaped",
     "swift-issue-typecheck-dynamic-member-optional-recursion",
     "swift-issue-typecheck-failed-to-produce-diagnostic-optional-closure-result",
     "swift-issue-typed-throws-autoclosure-never-inference",
