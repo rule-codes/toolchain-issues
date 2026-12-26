@@ -8,7 +8,7 @@ import Testing
 struct Reproducer {
 
     static let packages = 150
-    static let factor = 5.0
+    static let factor = 3.0
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         static func stage(_ directory: URL) throws {
