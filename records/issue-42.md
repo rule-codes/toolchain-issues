@@ -22,7 +22,7 @@ The Swift frontend crashes in SILGen while it emits a function that reads the wr
 
 ### Upstream action
 
-New issue
+Comment on an existing open issue
 
 ### Crash signature
 
@@ -56,7 +56,7 @@ Searched on 2026-12-21, open and closed:
 - `gh search issues --repo swiftlang/swift property wrapper noncopyable SILGen`: #91473 open ~Escapable non-copyable property-wrapped parameter: "copy of noncopyable typed value. This is a compiler bug."; #81624 open Compiler crash when using Noncopyable type as property wrapper wrappedvalue; #88986 open [UnderscoreOwned] @_owned consuming get on generic ~Copyable enum rejected as 'consumed when borrowed by non-Escapable type'
 - `gh search prs --repo swiftlang/swift property wrapper noncopyable SILGen`: #95483 closed [6.5] [lifedep] LocalVariableUtils: handle partial-assignment from the move-checker
 
-Verdict: no duplicate. #81624 is a ~Copyable property-wrapper wrappedValue, not a property-wrapped stored property of a ~Copyable generic type; #91473 is a ~Escapable parameter. New issue.
+Verdict of 27 December 2026: a duplicate of swiftlang/swift#91226 (see the end of this record). The verdict of 21 December was: no duplicate. #81624 is a ~Copyable property-wrapper wrappedValue, not a property-wrapped stored property of a ~Copyable generic type; #91473 is a ~Escapable parameter. New issue.
 
 ### Minimal reproduction
 
@@ -83,6 +83,8 @@ main-snapshot-2026-12-11
 Independent review: a fresh agent given only the upstream draft reproduced it on main-snapshot-2026-12-11 (macOS arm64, +assertions) in an empty directory, 2026-12-21. It found nothing to remove: a Copyable `X`, a wrapped `Int`, or no read each make it compile. All tested claims held.
 
 ### Upstream draft
+
+Not to be filed as a new issue: superseded by the review of 27 December 2026 at the end of this record.
 
 **Title:** SILGen crashes in `getBaseAccessKind` when reading a property-wrapped `~Copyable` stored property
 
@@ -163,3 +165,14 @@ Toolchains checked earlier (Ubuntu 24.04 x86_64, 3 December 2026):
 
 Not filed.
 
+### Upstream, reviewed 27 December 2026
+
+**Settled: the same fault as swiftlang/swift#91226.** In a debugger, on 6.4.4 and on main, both forms crash at the same instruction, `FuncDecl::getSelfAccessKind()` called on a null accessor by `getBaseAccessKind`. On main the last accessor asked for before the crash is the getter in both. The source of main agrees: a `lazy` or property-wrapped property is read through its synthesized getter, but for a `~Copyable` value the getter is not one of the opaque accessors, so `getOpaqueAccessor` returns null, and `getBaseAccessKind` uses it unchecked. The wrapped type must be `~Copyable`; a Copyable one compiles.
+
+The open fix for that report (pull request 94777) only rejects `lazy`; property wrappers go through another function, so this record would stay after it.
+
+The earlier duplicate verdict was wrong on a second point: a comment of 28 January 2026 on swiftlang/swift issue 81624 already describes this member form. That report's own form, a wrapped local variable, asks for the same getter and crashes on the same null accessor one step later (`requiresBackDeploymentThunk`).
+
+So this is not a new issue upstream. What the report lacks is one sentence: the property-wrapper form fails for the same reason and the open fix does not cover it.
+
+Run on Linux x86_64 with Swift 6.4.4 and the 6.5.x and main snapshots of 2026-12-11, the newest swift.org listed on that day. Nothing was posted upstream.
