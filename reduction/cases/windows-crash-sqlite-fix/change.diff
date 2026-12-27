@@ -1,3 +1,33 @@
+diff --git a/Sources/SQLite Macros Implementation/Internal/MacroExpansionContext.swift b/Sources/SQLite Macros Implementation/Internal/MacroExpansionContext.swift
+index 280947c..4cc7cdc 100644
+--- a/Sources/SQLite Macros Implementation/Internal/MacroExpansionContext.swift	
++++ b/Sources/SQLite Macros Implementation/Internal/MacroExpansionContext.swift	
+@@ -17,7 +17,8 @@
+         func check(_ label: String, _ reference: String, for node: AttributeSyntax) -> String {
+             let check = "#SQLiteIsolationCheck(\(label): \(reference))"
+             guard
+-                let location = location(of: node, at: .afterLeadingTrivia, filePathMode: .filePath)
++                let location = location(of: node, at: .afterLeadingTrivia, filePathMode: .filePath),
++                let literal = location.file.as(StringLiteralExprSyntax.self)
+             else {
+                 return """
+                     #if DEBUG
+@@ -26,9 +27,14 @@
+ 
+                     """
+             }
++            let file = literal.segments
++                .compactMap { $0.as(StringSegmentSyntax.self)?.content.text }
++                .joined()
++                .split(separator: "\\", omittingEmptySubsequences: false)
++                .joined(separator: "/")
+             return """
+                 #if DEBUG
+-                #sourceLocation(file: \(location.file), line: \(location.line))
++                #sourceLocation(file: "\(file)", line: \(location.line))
+                 \(check)
+                 #sourceLocation()
+                 #endif
 diff --git a/Tests/SQLite Handle Tests/SQLite.Handle Tests.swift b/Tests/SQLite Handle Tests/SQLite.Handle Tests.swift
 index cea455c..80fc85a 100644
 --- a/Tests/SQLite Handle Tests/SQLite.Handle Tests.swift	
@@ -90,3 +120,33 @@ index cea455c..80fc85a 100644
  
  private func prepare(_ handle: borrowing SQLite.Handle, _ sql: String) throws -> SQLite.Statement {
      var rest = Substring(sql)
+diff --git a/Tests/SQLite Macros Implementation Tests/Plugin.Isolation Tests.swift b/Tests/SQLite Macros Implementation Tests/Plugin.Isolation Tests.swift
+index 3ceebea..de7e932 100644
+--- a/Tests/SQLite Macros Implementation Tests/Plugin.Isolation Tests.swift	
++++ b/Tests/SQLite Macros Implementation Tests/Plugin.Isolation Tests.swift	
+@@ -15,6 +15,25 @@
+             }
+         }
+ 
++        @Test func `a check in a file whose path has backslashes names it with slashes`() {
++            let source: SourceFileSyntax = """
++                @DatabaseCollation
++                func order(_ left: String, _ right: String) -> Order.Comparison {
++                  .equal
++                }
++                """
++            let expansion = source.expand(
++                macroSpecs: ["DatabaseCollation": MacroSpec(type: Plugin.Collation.self)],
++                contextGenerator: { _ in
++                    BasicMacroExpansionContext(
++                        sourceFiles: [source: .init(moduleName: "Module", fullFilePath: #"D:\a\Order.swift"#)]
++                    )
++                },
++                indentationWidth: .spaces(2)
++            )
++            #expect(expansion.description.contains(#"#sourceLocation(file: "D:/a/Order.swift", line: 1)"#))
++        }
++
+         @Test func `a check in a file without a known place names no place`() {
+             let source: SourceFileSyntax = """
+                 @DatabaseCollation
