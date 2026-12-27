@@ -3,8 +3,9 @@ name: Issues
 # Each swift-issue-*/ folder runs by itself on each platform,
 # so one issue's crash or red leg can't hide or cancel another's. A test wraps
 # its bug in withKnownIssue, so a leg going red means the bug stopped firing or
-# changed. The Monday sweep and a manual run add Linux nightly, which is what
-# detects upstream fixes; the sweep runs every issue. A push runs only the issues it changed. There is
+# changed. The Monday sweep and a manual run add Linux on the newest test
+# versions of main and of 6.5, which is what detects upstream fixes, and write
+# each changed result as a comment on its record; the sweep runs every issue. A push runs only the issues it changed. There is
 # no ci-ok: one red issue is evidence, not a broken repository.
 #
 # SWIFT_VERSION and XCODE_VERSION below are the release toolchains the legs run:
@@ -185,6 +186,9 @@ jobs:
           swift --version
           swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests"
 
+  # The newest test version of Swift's main and of Swift 6.5, each in the same
+  # configuration as the release leg, so that a red leg differs from it only in
+  # the toolchain. Each leg keeps its result for the record job.
   nightly:
     name: ${{ matrix.issue }} · Linux · nightly
     needs: plan
@@ -197,7 +201,9 @@ jobs:
       max-parallel: 10
       matrix:
         issue: ${{ fromJson(needs.plan.outputs.linux) }}
-    steps:
+    env:
+      LINE: main
+    steps: &trial
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -206,9 +212,65 @@ jobs:
         env:
           ISSUE: ${{ matrix.issue }}
         run: |
-          swift --version
-          # Same configuration as the release leg, so a red nightly leg differs from it only in the toolchain.
-          swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests"
+          mkdir -p trial
+          cp "$ISSUE/ISSUE" trial/record
+          echo "$LINE" > trial/line
+          swift --version 2>&1 | tee trial/version
+          status=0
+          swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests" 2>&1 | tee trial/log || status=$?
+          echo "$status" > trial/status
+          exit "$status"
+      - name: Keep the result
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: trial-${{ env.LINE }}-${{ matrix.issue }}
+          path: trial/
+
+  nightly-6-5:
+    name: ${{ matrix.issue }} · Linux · 6.5 nightly
+    needs: plan
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.linux != '[]' }}
+    runs-on: ubuntu-latest
+    container: mirror.gcr.io/swiftlang/swift:nightly-6.5.x-noble
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        issue: ${{ fromJson(needs.plan.outputs.linux) }}
+    env:
+      LINE: "6.5"
+    steps: *trial
+
+  record:
+    name: Write changed results in the records
+    needs: [plan, nightly, nightly-6-5]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.linux != '[]' }}
+    runs-on: ubuntu-latest
+    container: mirror.gcr.io/library/swift:6.4.2-noble
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: trial-*
+          path: trial-results
+      - name: Install gh
+        run: apt-get update -qq && apt-get install -y -qq gh > /dev/null
+      - name: Build issue-check
+        run: swift build --package-path Tooling --product issue-check
+      - name: Write the records
+        shell: bash
+        run: Tooling/.build/debug/issue-check --record trial-results --repo "$GITHUB_REPOSITORY" --post | tee -a "$GITHUB_STEP_SUMMARY"
 
   macos:
     name: ${{ matrix.issue }} · macOS

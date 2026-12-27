@@ -4,6 +4,7 @@ import Toolchain_Report
 let usage = """
     USAGE: issue-check (<issue-number> | --body-file <path>) [options]
            issue-check --layout [<repository-root>] [--offline]
+           issue-check --record <results-directory> [--post]
 
     Checks a "Toolchain bug" record against what its readiness label demands
     (see UPSTREAM-PROCEDURE.md). Exits 1 when anything is missing.
@@ -27,7 +28,10 @@ let usage = """
                             xcode-<version> for that Xcode, or windows-<swiftly name>
                             for the Windows toolchain on PATH), print the
                             Toolchain matrix table and stop
-      --post                With --matrix: also post the table on the issue
+      --post                With --matrix or --record: also post on the issue
+      --record <directory>  Read the results the weekly run's test-version legs
+                            left in <directory>, and print, or with --post write,
+                            a comment on each record whose result changed
       --layout [<root>]     Check every swift-issue-*/ folder under <root> (default:
                             the current directory): an ISSUE file naming an open
                             issue, a Tests/ test using withKnownIssue, and no notes.
@@ -58,6 +62,7 @@ var matrixToolchains: [String] = []
 var posts = false
 var date = Date()
 var layoutRoot: String?
+var results: String?
 var offline = false
 
 var options = CommandLine.arguments.dropFirst().makeIterator()
@@ -78,6 +83,7 @@ while let argument = options.next() {
     case "--post": posts = true
     case "--layout": layoutRoot = FileManager.default.currentDirectoryPath
     case "--offline": offline = true
+    case "--record": results = value()
     case _ where layoutRoot != nil && !argument.hasPrefix("-"): layoutRoot = argument
     case "--date":
         let formatter = DateFormatter()
@@ -108,6 +114,24 @@ if let layoutRoot {
         for finding in findings { print("  - \(finding)") }
     }
     exit(findings.isEmpty ? 0 : 1)
+}
+
+if let results {
+    let trials = Trial.all(in: URL(fileURLWithPath: results))
+    if trials.isEmpty { fail("No result in \(results).") }
+    let run = ProcessInfo.processInfo.environment["GITHUB_RUN_URL"]
+    print("## Test versions tried")
+    for version in Set(trials.map { "- \($0.line.rawValue): \($0.version)" }).sorted() { print(version) }
+    print("\n## Records with a changed result")
+    for (record, own) in Dictionary(grouping: trials, by: \.record).sorted(by: { $0.key < $1.key }) {
+        let markers = try gh(["api", "repos/\(repository)/issues/\(record)/comments?per_page=100", "--paginate", "--jq",
+            ".[] | select(.author_association == \"OWNER\" or .author_association == \"MEMBER\" or .author_association == \"COLLABORATOR\" or .author_association == \"CONTRIBUTOR\" or .user.login == \"github-actions[bot]\") | .body | select(startswith(\"\(Trial.State.opening)\")) | split(\"\\n\")[0]"])
+        let state = Trial.State(marker: markers.split(whereSeparator: \.isNewline).last.map(String.init) ?? "")
+        guard let comment = state.comment(on: own, run: run) else { continue }
+        print("- #\(record): " + own.filter(state.changes(by:)).map { "\($0.line.rawValue) \($0.outcome.rawValue)" }.joined(separator: ", "))
+        if posts { _ = try gh(["api", "repos/\(repository)/issues/\(record)/comments", "-f", "body=\(comment)"]) }
+    }
+    exit(0)
 }
 
 if printsSetup, !matrixToolchains.isEmpty { print(Platform.setup(matrixToolchains)); exit(0) }
