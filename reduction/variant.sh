@@ -64,7 +64,8 @@ if [ -f "$dir/before" ]; then
   resolved="$work/Package.resolved"
   for id in $(jq -r '.pins[] | select(.state.branch != null) | .identity' "$resolved"); do
     branch=$(jq -r --arg i "$id" '.pins[] | select(.identity == $i) | .state.branch' "$resolved")
-    repo=$(ls -d "$scratch/repositories/$id-"* | head -n 1)
+    # The clone is <identity>-<hash>; the glob also matches a longer identity, as iso-11664 does iso.
+    repo=$(ls -d "$scratch/repositories/$id-"* | grep -E "/$id-[0-9a-f]+$" | head -n 1)
     commit=$(git -C "$repo" rev-list -1 --before="$before" "refs/heads/$branch")
     [ -n "$commit" ] || { echo "::error title=$CASE::no commit of $id before $before"; exit 2; }
     echo "$id $branch at $commit"
