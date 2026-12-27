@@ -147,8 +147,9 @@ echo "::endgroup::"
 if [ "$status" -ne 0 ] && [ -z "$outcome" ]; then
   # A compiler that crashes prints its assertion and stack long before the build ends.
   echo "::group::first crash or error"
-  grep -m 3 -n -E 'Assertion|Stack dump|LLVM ERROR|Fatal error|error:' "$log" | cut -c1-400
-  first=$(grep -m 1 -n -E 'Assertion|Stack dump|LLVM ERROR|Fatal error' "$log" | cut -d: -f1)
+  grep -m 3 -n -E 'Assertion failed|Stack dump|LLVM ERROR|Fatal error|error:' "$log" | cut -c1-400
+  # "Assertion" alone also matches the command lines that name a file Assertions.swift.
+  first=$(grep -m 1 -n -E 'Assertion failed|Stack dump|LLVM ERROR|Fatal error' "$log" | cut -d: -f1)
   [ -n "$first" ] && sed -n "$((first > 5 ? first - 5 : 1)),$((first + 60))p" "$log" | cut -c1-1500
   echo "::endgroup::"
 fi
