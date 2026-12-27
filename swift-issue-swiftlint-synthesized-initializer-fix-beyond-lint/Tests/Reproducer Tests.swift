@@ -4,37 +4,6 @@ import Testing
     import Foundation
 #endif
 
-// SwiftLint's `unneeded_synthesized_initializer` corrects strictly more sites
-// than it reports. The reporting path visits only types that are top level or
-// nested in a struct/class; the correction path additionally descends into types
-// nested in an `enum` and types declared inside an `extension`.
-//
-// Measured 2026-08-10 against the exact instrument rule.codes' CI ran —
-// SwiftLint 0.63.3 `swiftlint_linux_amd64` (sha256
-// 26db741d43f2f2dc26c0cf16911100a3e186c3d1dbb59e55ad3ac87b0de4538f, the
-// `SWIFTLINT_SHA256` pin in rule-codes/.github `swift-ci.yml`) inside the
-// release-floor container image `swiftlang/swift@sha256:8d614165…736224`:
-//
-//   lint --strict ... 3 violations (top-level, struct-nested, class-nested)
-//   --fix .......... 6 corrections (those three, plus both enum-nested sites and
-//                    the extension-declared site)
-//
-// SwiftLint 0.65.0 on macOS arm64 reports the identical 3-vs-6 split.
-//
-// WHY AN OUT-OF-PROCESS HARNESS
-// -----------------------------
-// The instrument under test is SwiftLint, not the compiler. The defect is only
-// observable by running the real binary over a tree and diffing the working tree
-// against the measured violation set, so the fixture ships as
-// `Fixture.swift.txt` and is linted OUT OF PROCESS against a staged copy.
-//
-// FLIP SEMANTICS
-// --------------
-// macOS only (CI gives no Linux or Windows leg to this folder): the macOS CI leg installs the pinned portable SwiftLint 0.65.1 and
-// checks its digest. A missing tool or a failed control records an issue (red),
-// never a silent pass. Otherwise green while the bug fires, RED the moment it
-// stops, and that flip is the fix-detection signal.
-
 #if os(macOS)
     @Suite struct `SwiftLint Synthesized Initializer Fix Beyond Lint` {
         @Suite struct Unit {}
@@ -42,13 +11,8 @@ import Testing
 
     extension `SwiftLint Synthesized Initializer Fix Beyond Lint`.Unit {
 
-        /// Sites reported by `lint --strict`, and sites actually mutated by `--fix`.
-        /// `nil` when the instrument is unreachable or its positive control fails.
-        /// Records why there is no measurement, at the failing precondition's line, and
-        /// returns nil. The macOS leg installs the pinned SwiftLint, so a missing tool or
-        /// a failed control is a red test, never a silent pass.
         static func unmeasured<T>(sourceLocation: SourceLocation = #_sourceLocation) -> T? {
-            Issue.record("no measurement: SwiftLint is missing from PATH or a control failed here", sourceLocation: sourceLocation)
+            Issue.record("no measurement: SwiftLint could not be had or a control failed here", sourceLocation: sourceLocation)
             return nil
         }
 
@@ -64,10 +28,6 @@ import Testing
                         "swiftlint-synth-init-test-\(ProcessInfo.processInfo.processIdentifier)"
                     )
 
-                // FileManager's removeItem/createDirectory/copyItem and
-                // String(contentsOf:) are untyped cross-module throwing APIs; every
-                // outcome is handled by the guards below rather than swallowed. No
-                // suppression is needed: `no_try_optional` excludes `Tests/.*`.
                 try? FileManager.default.removeItem(at: work)
                 guard
                     (try? FileManager.default.createDirectory(
@@ -105,18 +65,34 @@ import Testing
                     return (process.terminationStatus, text)
                 }
 
+                func instrument() -> String? {
+                    if let found = run(["which", "swiftlint"]), found.status == 0 { return "swiftlint" }
+                    let archive = "https://github.com/realm/SwiftLint/releases/download/0.65.1/portable_swiftlint.zip"
+                    let digest = "c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0"
+                    let tool = work.appendingPathComponent("tool")
+                    let zip = tool.appendingPathComponent("swiftlint.zip").path
+                    guard
+                        let fetched = run([
+                            "curl", "-fsSL", "--retry", "3", "--max-time", "300", "--create-dirs", "-o", zip, archive,
+                        ]), fetched.status == 0,
+                        let hashed = run(["shasum", "-a", "256", zip]), hashed.status == 0,
+                        hashed.output.hasPrefix(digest),
+                        let opened = run(["unzip", "-q", zip, "swiftlint", "-d", tool.path]), opened.status == 0
+                    else { return nil }
+                    return tool.appendingPathComponent("swiftlint").path
+                }
+                guard let swiftlint = instrument() else { return Self.unmeasured() }
+
                 guard
                     let linted = run([
-                        "swiftlint", "lint", "--strict", "--no-cache", "--reporter", "json",
+                        swiftlint, "lint", "--strict", "--no-cache", "--reporter", "json",
                     ])
                 else { return Self.unmeasured() }
                 let reported =
                     linted.output.components(separatedBy: "unneeded_synthesized_initializer").count - 1
-                // POSITIVE CONTROL: an instrument reporting nothing is broken — rule
-                // disabled, configuration not found, fixture not linted — not fixed.
                 guard reported > 0 else { return Self.unmeasured() }
 
-                guard let fixed = run(["swiftlint", "--fix", "--no-cache"]), fixed.status == 0 else {
+                guard let fixed = run([swiftlint, "--fix", "--no-cache"]), fixed.status == 0 else {
                     return Self.unmeasured()
                 }
                 guard let mutated = try? String(contentsOf: staged, encoding: .utf8) else { return Self.unmeasured() }
