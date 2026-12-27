@@ -28,6 +28,19 @@ index 280947c..4cc7cdc 100644
                  \(check)
                  #sourceLocation()
                  #endif
+diff --git a/Sources/SQLite Rekeying/SQL.Keyed.Table where Primary is Expression.swift b/Sources/SQLite Rekeying/SQL.Keyed.Table where Primary is Expression.swift
+index 6dda478..a616d43 100644
+--- a/Sources/SQLite Rekeying/SQL.Keyed.Table where Primary is Expression.swift	
++++ b/Sources/SQLite Rekeying/SQL.Keyed.Table where Primary is Expression.swift	
+@@ -62,7 +62,7 @@
+             newColumns.append(contentsOf: tableInfo.map(\.name))
+             convertedColumns.append(
+                 contentsOf: tableInfo.map { tableInfo -> ISO.`9075`.`2`.Fragment in
+-                    if tableInfo.name == primaryKey.name, tableInfo.isInt {
++                    if tableInfo.name == columns.primaryKey.name, tableInfo.isInt {
+                         $backfillUUID(id: #sql("\(quote: tableInfo.name)"), table: primary.name, salt: salt)
+                             .fragment
+                     } else if tableInfo.isInt,
 diff --git a/Tests/SQLite Handle Tests/SQLite.Handle Tests.swift b/Tests/SQLite Handle Tests/SQLite.Handle Tests.swift
 index cea455c..80fc85a 100644
 --- a/Tests/SQLite Handle Tests/SQLite.Handle Tests.swift	
@@ -150,3 +163,18 @@ index 3ceebea..de7e932 100644
          @Test func `a check in a file without a known place names no place`() {
              let source: SourceFileSyntax = """
                  @DatabaseCollation
+diff --git a/Tests/SQLite Tests/SQLite.Function.Call Tests.swift b/Tests/SQLite Tests/SQLite.Function.Call Tests.swift
+index de16755..2ed5a9f 100644
+--- a/Tests/SQLite Tests/SQLite.Function.Call Tests.swift	
++++ b/Tests/SQLite Tests/SQLite.Function.Call Tests.swift	
+@@ -99,8 +99,8 @@
+             _ function: F
+         ) -> (some SQL.Query.Expression<String>, some SQL.Query.Expression<String>) {
+             (
+-                function(Entry.columns.amount, Entry.columns.label, filter: Entry.columns.id.eq(1)),
+-                function(Entry.columns.amount, Entry.columns.label, order: Entry.columns.id.desc())
++                #sql("\(function(Entry.columns.amount, Entry.columns.label, filter: Entry.columns.id.eq(1)))", as: String.self),
++                #sql("\(function(Entry.columns.amount, Entry.columns.label, order: Entry.columns.id.desc()))", as: String.self)
+             )
+         }
+ 
