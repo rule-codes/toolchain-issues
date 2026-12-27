@@ -1,1 +1,1 @@
-swift build --build-tests --build-system native --enable-all-traits -v
+swift test --build-system native --enable-all-traits
