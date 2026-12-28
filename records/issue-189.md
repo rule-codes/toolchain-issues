@@ -1,4 +1,4 @@
-# Record of issue #189: prefix and dropFirst of a Substring.UTF8View stop the program for a count near Int.max (6.4.4)
+# Record of issue #189: index(_:offsetBy:limitedBy:) of String.UTF8View and UTF16View stops the program near Int.max
 
 ### Owner
 

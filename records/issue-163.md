@@ -1,4 +1,4 @@
-# Record of issue #163: Self.create on a generic ManagedBuffer subclass allocates the base class when optimized
+# Record of issue #163: Self.create in a ManagedBuffer subclass allocates the declaring class when optimized
 
 ### Owner
 
