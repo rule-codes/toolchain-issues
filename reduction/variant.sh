@@ -145,6 +145,12 @@ elapsed=$(( $(date +%s) - start ))
 echo "::group::build log (last 60 lines)"
 tail -n 60 "$log"
 echo "::endgroup::"
+if grep -q 'recorded an issue' "$log"; then
+  # A test run ends with the tests that finished last: each failure stands earlier.
+  echo "::group::test failures (at most 300)"
+  grep -A 2 'recorded an issue' "$log" | grep -vE '^(--)?\s*$' | cut -c1-500 | head -n 300
+  echo "::endgroup::"
+fi
 if [ "$status" -ne 0 ] && [ -z "$outcome" ]; then
   # A compiler that crashes prints its assertion and stack long before the build ends.
   echo "::group::first crash or error"
