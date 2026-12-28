@@ -79,14 +79,19 @@ public struct Matrix: Sendable {
         var rows: [Row] = []
         var reference: Signature?
         for toolchain in toolchains {
+            let absent = Row(toolchain: toolchain, version: "not installed here", result: "not run", signature: Signature(crashed: false, assertion: nil, phase: nil, frames: []))
             guard case .some(let environment) = Matrix.environment(for: toolchain) else {
-                rows.append(Row(toolchain: toolchain, version: "not installed here", result: "not run", signature: Signature(crashed: false, assertion: nil, phase: nil, frames: [])))
+                rows.append(absent)
                 continue
             }
             let probe = Reduction(command: command, fileName: fileName, signature: Signature(crashed: false, assertion: nil, phase: nil, frames: []), timeout: timeout, environment: environment)
-            let version = try probe.invoke(source: "", command: Matrix.arguments(["xcrun", "swiftc", "--version"], on: toolchain)).output
-                .components(separatedBy: .newlines).first { $0.contains("Swift version") }
-                .flatMap { line in line.range(of: "Apple Swift version").map { String(line[$0.lowerBound...]) } ?? line } ?? "unknown"
+            guard let version = try probe.invoke(source: "", command: Matrix.arguments(["xcrun", "swiftc", "--version"], on: toolchain)).output
+                .components(separatedBy: .newlines).first(where: { $0.contains("Swift version") })
+                .flatMap({ line in line.range(of: "Apple Swift version").map { String(line[$0.lowerBound...]) } ?? line })
+            else {
+                rows.append(absent)
+                continue
+            }
             let output = try probe.invoke(source: source, command: Matrix.arguments(command, on: toolchain)).output
             let signature = Signature(output: output, frameCount: frameCount)
             let result: String
