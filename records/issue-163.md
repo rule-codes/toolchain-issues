@@ -147,4 +147,6 @@ https://github.com/swiftlang/swift/pull/70585 fixed the same confusion of dynami
 
 ### Filing record
 
-Not filed.
+Filed as https://github.com/swiftlang/swift/issues/95871 on 2026-12-28, exactly as drafted, after the statements on `deinit` and on the two passes were run again on 6.4.4 and main-snapshot-2026-12-11 and held.
+
+Approved by Coen: 2026-12-28 ("Check, then file 163")
