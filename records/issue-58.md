@@ -1,0 +1,81 @@
+# Record of issue #58: SILGen crashes on a throw of the function's typed error inside a catch for a different error type
+
+The full text of the issue before it was cut to what is wanted, found, decided and done (28 December 2026, job 11124).
+
+Reproducer: [`swift-issue-typed-throws-catch-clause-error-conversion`](https://github.com/rule-codes/toolchain-issues/tree/main/swift-issue-typed-throws-catch-clause-error-conversion)
+
+**Found.** A function declared `throws(Outer)` has a `do` block that throws `Inner`, and a `catch let error as Inner` clause that throws `Outer.x`. SILGen emits that `throw` against the `do` block's thrown type (`Inner`) instead of the function's (`Outer`), and the compiler fails. The folder records four forms of the same defect:
+- 6.3.3-RELEASE: signal 11 in `SILGenFunction::emitExistentialErasure`, reached from `emitThrow` inside `emitCatchDispatch`. This build has no assertions, and the crash happened in 11 of 12 attempts (macOS arm64, 2026-07-30).
+- Apple Swift 6.4: `Assertion failed: (FormalConcreteType->isBridgeableObjectType())`, in `createInitExistentialRef`, `SILBuilder.h:2244`.
+- 6.4.x-snapshot-2026-07-23 (assertions on): `Assertion failed: (destErrorType == SILType::getExceptionType(...))`, in `emitThrow`, `SILGenStmt.cpp:1758`.
+- main-snapshot-2026-07-11 (6.5-dev): no crash, but `INTERNAL ERROR: feature not implemented: throw conversion from 'Inner' to 'Outer'`.
+
+Two things are needed: the enclosing `throws(Outer)` (an untyped `throws` compiles) and a concrete-type catch pattern, `as Inner` or `is Inner` (a bare `catch` compiles). An initializer, optimization (`-Onone` and `-O` behave the same), whole-module mode and more than one module are not needed.
+
+**Where it fires.** The folder says the defect was not fixed on any tested toolchain on 2026-07-30, and the test expects it on every platform (`when: { true }`). The harness compiles up to three times and counts the bug as fired when the output contains "While silgen" or "INTERNAL ERROR: feature not implemented: throw conversion". In the CI run of 1 December 2026 it fired on all four legs (Linux release and nightly, macOS, Windows); the run does not record which form each showed.
+
+**Toolchains of that CI run** (read from its logs): Linux release, Swift 6.4.3 without assertions; Windows, Swift 6.4.3 with assertions; macOS, Apple Swift 6.4.2 without assertions; Linux nightly, Swift 6.5-dev with assertions.
+
+### Owner
+
+swiftlang/swift
+
+### Why this owner
+
+`swift-frontend` crashes or stops with an internal error during SILGen of `g()`.
+
+### Minimal reproduction
+
+```swift
+enum Inner: Error { case a }
+
+enum Outer: Error { case x }
+
+func make() throws(Inner) { throw .a }
+
+// Load-bearing: `throws(Outer)` — an untyped `throws` here is clean.
+func g() throws(Outer) {
+    do {
+        try make()
+    // Load-bearing: a concrete-type catch pattern (`as Inner`, or `is Inner`).
+    // A bare `catch` is clean. The pattern must be exhaustive for the do
+    // block's thrown type; `catch Inner.a` is not, and is diagnosed rather
+    // than crashing.
+    } catch let error as Inner {
+        _ = error
+        // The crash site: the enclosing function's error type, thrown from
+        // inside a catch clause whose do block throws a different one.
+        throw Outer.x
+    }
+}
+```
+
+```sh
+swiftc -swift-version 6 -parse-as-library -c Crash.swift -o Crash.o
+```
+
+### Upstream, checked 25 December 2026
+
+Reported upstream as swiftlang/swift#92215, and the same fault as swiftlang/swift#86463. The `throw Outer.x` inside the clause is not load-bearing: the reproduction fails the same way without it, so the failing conversion is the implicit rethrow of the pattern `as Inner`. On the 6.5.x and main snapshots, `catch is Inner {}` compiles and `catch let error as Inner` still fails. A maintainer says on #86463 that a cast pattern is not exhaustive, so whether this code is valid at all is open; the comment in the reproduction that calls the pattern exhaustive is not established.
+
+Run on Linux x86_64: Swift 6.4.4, and the 6.5.x and main snapshots of 2026-12-11.
+
+### Upstream, reviewed 27 December 2026
+
+A comment on #92215 is worth posting: neither report names the other, and #92215 does not say that the `throw` in the clause is not needed. The smallest form:
+
+```swift
+enum E1: Error {}
+enum E2: Error {}
+func g() throws(E2) {}
+func f() throws(E1) {
+    do { try g() } catch let e as E2 { _ = e }
+}
+```
+
+6.4.4 crashes in `emitExistentialErasure`, from `emitThrow`, from `emitCatchDispatch`. Both snapshots print `repro.swift:5:5: error: INTERNAL ERROR: feature not implemented: throw conversion from 'E2' to 'E1'`, and print the same error for the example in #92215. `catch is E2 {}` crashes 6.4.4 and compiles on both snapshots.
+
+Run on Linux x86_64 with Swift 6.4.4 and the 6.5.x and main snapshots of 2026-12-11, the newest swift.org listed on that day. Nothing was posted upstream.
+
+---
+_Generated by [Claude Code](https://claude.ai/code)_
