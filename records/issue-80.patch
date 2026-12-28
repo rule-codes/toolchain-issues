@@ -1,0 +1,84 @@
+[stdlib] Sort Tibetan vowel signs that decompose to non-starters
+
+U+0F73, U+0F75 and U+0F81 have canonical combining class 0, but decompose
+to scalars of class 129 and higher. The NFD normalizer started a new segment
+at them, so marks before them were never sorted with the decomposed scalars,
+and canonically equivalent strings compared as unequal.
+
+--- a/stdlib/public/core/NFD.swift	2026-12-28 21:27:11
++++ b/stdlib/public/core/NFD.swift	2026-12-28 21:27:11
+@@ -229,10 +229,10 @@
+ 
+       while let (scalar, normData) = takePendingOrConsume(nextFromSource) {
+ 
+-        // If this scalar is a starter, stash it and emit the decomposed segment
+-        // we have in the buffer. The buffer must be sorted first.
++        // If this scalar starts a new segment, stash it and emit the decomposed
++        // segment we have in the buffer. The buffer must be sorted first.
+ 
+-        if normData.canonicalCombiningClass == .notReordered, !buffer.isEmpty {
++        if !buffer.isEmpty, startsSegment((scalar, normData)) {
+           pendingStarter = (scalar, normData)
+           buffer.sort()
+           bufferIsSorted = true
+@@ -282,7 +282,24 @@
+     return buffer.next() ?? pendingStarter.take()
+   }
+ 
++  // Whether the scalar's canonical decomposition begins with a starter.
++  //
++  // This is almost always the same as the scalar itself being a starter. The
++  // exceptions are three Tibetan vowel signs, which have CCC = 0 but decompose
++  // to non-starters. Those must be sorted together with the non-starters that
++  // precede them.
+   @inline(__always)
++  private func startsSegment(_ scalarInfo: ScalarAndNormData) -> Bool {
++    guard scalarInfo.normData.canonicalCombiningClass == .notReordered else {
++      return false
++    }
++    switch scalarInfo.scalar.value {
++    case 0x0F73, 0x0F75, 0x0F81: return false
++    default: return true
++    }
++  }
++
++  @inline(__always)
+   private mutating func takePendingOrConsume(
+     _ nextFromSource: () -> Unicode.Scalar?
+   ) -> ScalarAndNormData? {
+--- a/validation-test/stdlib/StringNormalization.swift	2026-12-28 21:27:11
++++ b/validation-test/stdlib/StringNormalization.swift	2026-12-28 21:29:35
+@@ -545,4 +545,33 @@
+ #endif
+ }
+ 
++// U+0F73, U+0F75 and U+0F81 have canonical combining class 0, but their
++// canonical decompositions begin with a non-starter. The scalars that they
++// decompose to must be reordered with any non-starters before them.
++if #available(SwiftStdlib 6.6, *) {
++  tests.test("StartersDecomposingToNonStarters") {
++    let decompositions: [(String, String)] = [
++      ("\u{F73}", "\u{F71}\u{F72}"),
++      ("\u{F75}", "\u{F71}\u{F74}"),
++      ("\u{F81}", "\u{F71}\u{F80}"),
++    ]
++    // Combining classes 216, 220, 230 and 129.
++    let marks = ["\u{F39}", "\u{F18}", "\u{301}", "\u{F71}"]
++    for (composed, decomposed) in decompositions {
++      for mark in marks {
++        for base in ["", "\u{F40}", "x"] {
++          for suffix in ["", mark, "\u{F40}"] {
++            let a = base + mark + composed + suffix
++            let b = base + mark + decomposed + suffix
++            expectEqual(a, b)
++            expectEqual(a.hashValue, b.hashValue)
++            expectEqual(a._nfcCodeUnits, b._nfcCodeUnits)
++          }
++        }
++      }
++      expectEqual("\u{F39}" + composed, composed + "\u{F39}")
++    }
++  }
++}
++
+ runAllTests()

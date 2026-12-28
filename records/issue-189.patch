@@ -1,0 +1,80 @@
+[stdlib] Fix overflow in String view index(_:offsetBy:limitedBy:)
+
+UTF8View and UTF16View added the distance to the offset before they checked
+the limit, so a distance near Int.max trapped instead of returning nil.
+Compare the distance with the distance to the limit, which cannot overflow.
+
+--- a/stdlib/public/core/StringUTF16View.swift	2026-12-28 21:27:11
++++ b/stdlib/public/core/StringUTF16View.swift	2026-12-28 21:27:11
+@@ -284,13 +284,17 @@
+ 
+     let iOffset = _nativeGetOffset(for: i)
+     let limitOffset = _nativeGetOffset(for: limit)
++
++    // Compare `n` with the distance to the limit: unlike `iOffset + n`, that
++    // distance cannot overflow.
++    let limitDistance = limitOffset - iOffset
+ 
+     // If distance < 0, limit has no effect if it is greater than i.
+-    if _slowPath(n < 0 && limit <= i && limitOffset > iOffset + n) {
++    if _slowPath(n < 0 && limit <= i && n < limitDistance) {
+       return nil
+     }
+     // If distance > 0, limit has no effect if it is less than i.
+-    if _slowPath(n >= 0 && limit >= i && limitOffset < iOffset + n) {
++    if _slowPath(n >= 0 && limit >= i && n > limitDistance) {
+       return nil
+     }
+ 
+--- a/stdlib/public/core/StringUTF8View.swift	2026-12-28 21:27:11
++++ b/stdlib/public/core/StringUTF8View.swift	2026-12-28 21:27:11
+@@ -202,13 +202,16 @@
+       // direction), otherwise must not be beyond limit (in the correct
+       // direction).
+       let iOffset = i._encodedOffset
+-      let result = iOffset + n
+       let limitOffset = limit._encodedOffset
++      // Compare `n` with the distance to the limit: unlike `iOffset + n`, that
++      // distance cannot overflow.
++      let limitDistance = limitOffset - iOffset
+       if n >= 0 {
+-        guard limitOffset < iOffset || result <= limitOffset else { return nil }
++        guard limitDistance < 0 || n <= limitDistance else { return nil }
+       } else {
+-        guard limitOffset > iOffset || result >= limitOffset else { return nil }
++        guard limitDistance > 0 || n >= limitDistance else { return nil }
+       }
++      let result = iOffset + n
+       _precondition(result >= 0 && result <= _guts.count,
+         "String index is out of bounds")
+       return Index(_encodedOffset: result)._knownUTF8
+--- a/test/stdlib/StringIndex.swift	2026-12-28 21:27:11
++++ b/test/stdlib/StringIndex.swift	2026-12-28 21:27:11
+@@ -664,6 +664,27 @@
+ }
+ #endif
+ 
++suite.test("index(_:offsetBy:limitedBy:) with extreme offsets")
++.forEach(in: simpleStrings) { s in
++  func check<C: Collection>(_ c: C) {
++    for i in c.indices {
++      expectNil(c.index(i, offsetBy: .max, limitedBy: c.endIndex))
++    }
++    expectNil(c.index(c.endIndex, offsetBy: .max, limitedBy: c.endIndex))
++    expectEqual(c.dropFirst().count, c.dropFirst().prefix(.max).count)
++  }
++  func checkBackward<C: BidirectionalCollection>(_ c: C) {
++    expectNil(c.index(c.endIndex, offsetBy: .min, limitedBy: c.startIndex))
++    expectNil(c.index(c.startIndex, offsetBy: .min, limitedBy: c.startIndex))
++  }
++  check(s.utf8)
++  check(s.utf16)
++  check(s[...].utf8)
++  check(s[...].utf16)
++  checkBackward(s.utf8)
++  checkBackward(s.utf16)
++}
++
+ suite.test("Global vs local grapheme cluster boundaries") {
+   guard #available(SwiftStdlib 5.7, *) else {
+     // Index navigation in 5.7 always rounds input indices down to the nearest
