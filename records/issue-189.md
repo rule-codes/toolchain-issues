@@ -149,4 +149,6 @@ I have a fix with a test and can open a pull request: compare `n` with the diffe
 
 ### Filing record
 
-Not filed. The fix is ready as a patch against swiftlang/swift main (6228f6664b2), with a test: [issue-189.patch](issue-189.patch).
+Filed as https://github.com/swiftlang/swift/issues/95872 on 2026-12-28, exactly as drafted. No pull request is open. The fix is ready as a patch against swiftlang/swift main (6228f6664b2), with a test: [issue-189.patch](issue-189.patch).
+
+Approved by Coen: 2026-12-28 ("file 189 and 80")
