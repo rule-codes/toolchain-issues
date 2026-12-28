@@ -147,5 +147,7 @@ Toolchains checked earlier (Ubuntu 24.04 x86_64, 3 December 2026):
 
 ### Filing record
 
-Not filed.
+Filed as https://github.com/swiftlang/swift/issues/95771 on 2026-12-21.
+
+Approved by Coen: 2026-12-21 ("file all nine after final check they meet the toolchain-issue criteria as well as the swiftlang criteria to file. Make sure there is no duplicate issue already filed.")
 

@@ -7,7 +7,9 @@ let usage = """
            issue-check --record <results-directory> [--post]
 
     Checks a "Toolchain bug" record against what its readiness label demands
-    (see UPSTREAM-PROCEDURE.md). Exits 1 when anything is missing.
+    (see UPSTREAM-PROCEDURE.md). A field the issue leaves empty is read from
+    records/issue-<number>.md under the current directory. Exits 1 when
+    anything is missing.
 
     OPTIONS:
       --repo <owner/name>   Repository of the issue (default: rule-codes/toolchain-issues)
@@ -163,7 +165,8 @@ if let labelName {
     readiness = labels.contains(Readiness.filed.rawValue) ? .filed : .ready
 }
 
-let report = Report(body: body)
+let record = number.flatMap { FileManager.default.contents(atPath: "records/issue-\($0).md") }
+let report = Report(body: body).filled(from: Report(body: record.map { String(decoding: $0, as: UTF8.self) } ?? ""))
 if printsToolchain { print(report[.reproducesOn]); exit(0) }
 if printsSetup { print(Platform.setup([report[.reproducesOn]])); exit(0) }
 if !matrixToolchains.isEmpty {

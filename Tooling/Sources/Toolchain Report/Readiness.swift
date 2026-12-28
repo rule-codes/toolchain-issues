@@ -91,7 +91,7 @@ public enum Readiness: String, CaseIterable, Sendable {
         if let main {
             if let snapshotDate = Readiness.snapshotDate(main.toolchain) {
                 let age = date.timeIntervalSince(snapshotDate) / 86_400
-                require(age <= 31, .matrix, "\(main.toolchain) is \(Int(age)) days old; retest on a main snapshot from the last month")
+                require(age <= 31 || self == .filed, .matrix, "\(main.toolchain) is \(Int(age)) days old; retest on a main snapshot from the last month")
             }
             let fixedOnMain = main.result.hasPrefix("does not reproduce") || main.result.hasPrefix("fixed")
             require(!(fixedOnMain && action == .newIssue), .action, "fixed on main: do not file a new issue (find the fix; a cherry-pick request is the most that applies)")
@@ -114,11 +114,11 @@ public enum Readiness: String, CaseIterable, Sendable {
         // Minimal reproduction: one file and one command, nothing of ours.
         let source = report.source
         let commandLine = report.commandLine
-        if owner != .packageManager {
+        if owner?.takesPackage != true {
             require(source != nil, .reproduction, "exactly one ```swift block")
         }
         require(commandLine != nil, .reproduction, "exactly one command, in one ```sh block")
-        if owner != .packageManager, let commandLine {
+        if owner?.takesPackage != true, let commandLine {
             require(report.fileName != nil, .reproduction, "the command compiles exactly one .swift file")
             for token in ["swift build", "xcodebuild", " -I", " -L", " -F", "Package.swift", ".build/"] where commandLine.contains(token) {
                 findings.append(Finding(field: .reproduction, message: "the command uses `\(token.trimmingCharacters(in: .whitespaces))`: a single-file reproduction needs no package or search paths"))
@@ -132,7 +132,7 @@ public enum Readiness: String, CaseIterable, Sendable {
                 else { continue }
                 let module = words[index + 1].split(separator: ".").first.map(String.init) ?? ""
                 let allowed = Readiness.allowedImports.contains(module)
-                    || (module == "Foundation" && (owner == .foundation || owner == .feedbackAssistant))
+                    || (module == "Foundation" && (owner == .foundation || owner == .corelibsFoundation))
                     || owner == .feedbackAssistant
                 require(allowed, .reproduction, "imports \(module): a reproduction depends on nothing but the toolchain")
             }

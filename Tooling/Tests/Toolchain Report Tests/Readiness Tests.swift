@@ -41,6 +41,20 @@ struct ReadinessTests {
         #expect(filed.allSatisfy { $0.field == .filing } && filed.count == 2)
     }
 
+    @Test func `a field the issue leaves empty is read from its record`() throws {
+        let record = Report(body: try Self.fixture("complete.md"))
+        let cut = Report(body: "**Found.** A short text for a person.")
+        #expect(Readiness.ready.findings(cut.filled(from: record), on: Readiness.snapshotDate("2026-10-22")!).map(\.description) == [])
+        let changed = Report(body: "### Reproduces on\n\n6.4.1\n\n### Upstream draft\n\n_No response_").filled(from: record)
+        #expect(changed[.reproducesOn] == "6.4.1")
+        #expect(changed[.draft] == record[.draft])
+    }
+
+    @Test func `a filed record does not go stale`() throws {
+        let findings = Readiness.filed.findings(Report(body: try Self.fixture("complete.md")), on: Readiness.snapshotDate("2027-01-01")!)
+        #expect(!findings.contains { $0.message.contains("days old") })
+    }
+
     @Test func `a stale main snapshot or a new issue for a bug fixed on main is rejected`() throws {
         let report = Report(body: try Self.fixture("complete.md"))
         let late = Readiness.snapshotDate("2027-01-01")!

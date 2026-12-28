@@ -51,6 +51,12 @@ public struct Report: Sendable {
     }
 
     public subscript(field: Field) -> String { values[field] ?? "" }
+
+    public func filled(from record: Report) -> Report {
+        var report = self
+        report.values = record.values.merging(values.filter { !$0.value.isEmpty }) { _, own in own }
+        return report
+    }
 }
 
 // MARK: - Owners and their templates
@@ -62,6 +68,10 @@ extension Report {
         case format = "swiftlang/swift-format"
         case syntax = "swiftlang/swift-syntax"
         case foundation = "swiftlang/swift-foundation"
+        case corelibsFoundation = "swiftlang/swift-corelibs-foundation"
+        case dispatch = "swiftlang/swift-corelibs-libdispatch"
+        case testing = "swiftlang/swift-testing"
+        case build = "swiftlang/swift-build"
         case feedbackAssistant = "Feedback Assistant"
         case institute = "Our own code"
 
@@ -73,6 +83,8 @@ extension Report {
 
         public var isGitHub: Bool { rawValue.hasPrefix("swiftlang/") }
 
+        public var takesPackage: Bool { self == .packageManager || self == .build }
+
         /// The headings an upstream draft carries, in the target's order: the
         /// fields of the repository's own issue template (read 2026-10-22).
         public func headings(crash: Bool) -> [String] {
@@ -80,7 +92,7 @@ extension Report {
             case .swift where crash:
                 // .github/ISSUE_TEMPLATE/crash-report.yml
                 ["Description", "Reproduction", "Stack dump", "Expected behavior", "Environment", "Additional information"]
-            case .swift:
+            case .swift, .testing:
                 // .github/ISSUE_TEMPLATE/bug-report.yml
                 ["Description", "Reproduction", "Expected behavior", "Environment", "Additional information"]
             case .packageManager:
@@ -93,7 +105,7 @@ extension Report {
             case .foundation:
                 // .github/ISSUE_TEMPLATE/bug_report.md
                 ["Describe the bug", "To Reproduce", "Expected behavior", "Configuration", "Regression information", "Additional context"]
-            case .format:
+            case .format, .corelibsFoundation, .dispatch, .build:
                 // No issue template; this repository's fixed order.
                 ["Description", "Reproduction", "Expected behavior", "Actual behavior", "Environment"]
             case .feedbackAssistant:

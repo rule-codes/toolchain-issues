@@ -171,5 +171,7 @@ Stack dump:
 
 ### Filing record
 
-Not filed.
+Filed as https://github.com/swiftlang/swift/issues/86202#issuecomment-7924357579 on 2026-12-21.
+
+Approved by Coen: 2026-12-21 ("file all nine after final check they meet the toolchain-issue criteria as well as the swiftlang criteria to file. Make sure there is no duplicate issue already filed.")
 

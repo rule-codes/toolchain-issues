@@ -24,6 +24,10 @@ body:
         - swiftlang/swift-format
         - swiftlang/swift-syntax
         - swiftlang/swift-foundation
+        - swiftlang/swift-corelibs-foundation (Foundation on Linux and Windows beyond swift-foundation)
+        - swiftlang/swift-corelibs-libdispatch
+        - swiftlang/swift-testing
+        - swiftlang/swift-build
         - Feedback Assistant (Xcode, Apple SDKs and frameworks)
         - Our own code (never upstream)
     validations:

@@ -2,6 +2,8 @@
 
 A suspected bug in the Swift toolchain, SwiftPM, swift-format, swift-syntax, swift-foundation or Xcode is opened here first, with the "Toolchain bug" form, which applies `upstream-candidate`. `issue-check` alone grants `upstream-ready` and `upstream-filed`, and each filing also needs Coen's explicit yes. This page covers only what the tool can't judge. For everything else, run the tool: each finding says what is missing and how to supply it.
 
+The issue is for a person: what was found, what is wanted, what was decided and when it is done. The form's fields stand in `records/issue-<N>.md`, under the same headings. Run the tool at the root of the checkout: a field that the issue fills itself wins over the record's.
+
 ```sh
 swift build --package-path Tooling        # builds issue-reduce and issue-check
 issue-check <N>                           # every field the next label demands
@@ -19,6 +21,10 @@ Decide the owner first, from what failed rather than where it was noticed. Recor
 | swift-format is wrong although the syntax tree it receives is right | swiftlang/swift-format |
 | The syntax tree itself is wrong (check with a five-line SwiftParser program) | swiftlang/swift-syntax |
 | A FoundationEssentials or FoundationInternationalization type is wrong, and it reproduces with swift-foundation itself | swiftlang/swift-foundation |
+| Another part of Foundation on Linux or Windows is wrong (`NSNumber`, `UserDefaults`, `JSONSerialization`) | swiftlang/swift-corelibs-foundation |
+| Dispatch on Linux or Windows is wrong, the event loop below Swift concurrency included | swiftlang/swift-corelibs-libdispatch |
+| The testing library itself is wrong: its macros' expansion, its runner or its report | swiftlang/swift-testing |
+| `swift build` is wrong only with `--build-system swiftbuild`, and the settings SwiftPM hands over are right | swiftlang/swift-build |
 | It reproduces only with Xcode: `xcodebuild`, Xcode's toolchain but not the open-source one of the same version, an Apple SDK framework, devices, simulators, SDK back-deployment | Feedback Assistant |
 | The toolchain is right: a correct diagnostic, undefined behaviour in our code, a stale build product | Our own code: fix it here |
 
@@ -50,7 +56,7 @@ Give a fresh agent only the draft. It must reproduce the bug in an empty directo
 
 ## 5. Gate, then Coen
 
-Run `issue-check <N> --run` and add `upstream-ready` once it passes. Ask Coen about one filing at a time, with the draft and where it will go. File it exactly as drafted after his explicit yes, record the yes and the link in **Filing record**, then add `upstream-filed`.
+Run `issue-check <N> --run` and add `upstream-ready` once it passes. Ask Coen about one filing at a time, with the draft and where it will go. File it exactly as drafted after his explicit yes, record `Approved by Coen: <date>` and the link in the record's **Filing record** in the same step, then add `upstream-filed`.
 
 ## Workarounds in someone else's package
 
