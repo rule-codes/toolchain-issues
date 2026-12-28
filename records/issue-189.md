@@ -152,3 +152,16 @@ I have a fix with a test and can open a pull request: compare `n` with the diffe
 Filed as https://github.com/swiftlang/swift/issues/95872 on 2026-12-28, exactly as drafted. No pull request is open. The fix is ready as a patch against swiftlang/swift main (6228f6664b2), with a test: [issue-189.patch](issue-189.patch).
 
 Approved by Coen: 2026-12-28 ("file 189 and 80")
+
+### Facts for the pull request
+
+The description is Coen's to write, in his own words. What is known:
+
+- Cause: both views added the distance to the offset before they checked the limit. `UTF16View._foreignIndex` already compares distances; the fix does the same in both methods.
+- Only a positive distance could overflow. `prefix(.max)` on a view that starts after offset 0 is the everyday way to reach it.
+- A distance that overflows while the limit lies behind the index still traps.
+- `UTF8View`'s method is inlinable: an app gets that half of the fix when it is compiled again. `UTF16View`'s half comes with the standard library.
+- The test is a file of its own, because `REQUIRES: stdlib_6_6_runtime` skips a whole file. An `#available` guard does not keep it off an older system library while 6.6 has no OS version.
+- Run on macOS arm64, with the standard library built from the 2026-12-11 main snapshot: the new test passes with the fix and crashes without it, with `-Onone` and `-O`; four faults put into the comparison on purpose each fail it, in both views; the 36 existing tests of `StringIndex.swift` pass, with a stand-in for `StdlibUnittest`.
+- Speed: `prefix(_:)` on a substring's UTF-8 view about 1 to 2% slower in a loop that does nothing else; the UTF-16 view and a direct call are unchanged. Exported symbols are the same.
+- Not run: Swift's own test suite and `lit`, its benchmarks, Linux, Windows, 32-bit.

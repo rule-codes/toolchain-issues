@@ -2,79 +2,124 @@
 
 UTF8View and UTF16View added the distance to the offset before they checked
 the limit, so a distance near Int.max trapped instead of returning nil.
-Compare the distance with the distance to the limit, which cannot overflow.
+Compare the distance with the distance to the limit, which cannot overflow,
+as _foreignIndex(_:offsetBy:limitedBy:) of UTF16View already does.
 
---- a/stdlib/public/core/StringUTF16View.swift	2026-12-28 21:27:11
-+++ b/stdlib/public/core/StringUTF16View.swift	2026-12-28 21:27:11
-@@ -284,13 +284,17 @@
- 
+diff --git a/stdlib/public/core/StringUTF16View.swift b/stdlib/public/core/StringUTF16View.swift
+index ad9b42f..be6e1c6 100644
+--- a/stdlib/public/core/StringUTF16View.swift
++++ b/stdlib/public/core/StringUTF16View.swift
+@@ -285,12 +285,9 @@ extension String.UTF16View: BidirectionalCollection {
      let iOffset = _nativeGetOffset(for: i)
      let limitOffset = _nativeGetOffset(for: limit)
-+
-+    // Compare `n` with the distance to the limit: unlike `iOffset + n`, that
-+    // distance cannot overflow.
-+    let limitDistance = limitOffset - iOffset
  
-     // If distance < 0, limit has no effect if it is greater than i.
+-    // If distance < 0, limit has no effect if it is greater than i.
 -    if _slowPath(n < 0 && limit <= i && limitOffset > iOffset + n) {
-+    if _slowPath(n < 0 && limit <= i && n < limitDistance) {
-       return nil
-     }
-     // If distance > 0, limit has no effect if it is less than i.
+-      return nil
+-    }
+-    // If distance > 0, limit has no effect if it is less than i.
 -    if _slowPath(n >= 0 && limit >= i && limitOffset < iOffset + n) {
-+    if _slowPath(n >= 0 && limit >= i && n > limitDistance) {
++    // The limit has no effect if it is not in the direction of movement.
++    let l = limitOffset - iOffset
++    if _slowPath(n > 0 ? l >= 0 && l < n : l <= 0 && n < l) {
        return nil
      }
  
---- a/stdlib/public/core/StringUTF8View.swift	2026-12-28 21:27:11
-+++ b/stdlib/public/core/StringUTF8View.swift	2026-12-28 21:27:11
-@@ -202,13 +202,16 @@
+diff --git a/stdlib/public/core/StringUTF8View.swift b/stdlib/public/core/StringUTF8View.swift
+index 1958146..ac5dd73 100644
+--- a/stdlib/public/core/StringUTF8View.swift
++++ b/stdlib/public/core/StringUTF8View.swift
+@@ -202,13 +202,11 @@ extension String.UTF8View: BidirectionalCollection {
        // direction), otherwise must not be beyond limit (in the correct
        // direction).
        let iOffset = i._encodedOffset
 -      let result = iOffset + n
-       let limitOffset = limit._encodedOffset
-+      // Compare `n` with the distance to the limit: unlike `iOffset + n`, that
-+      // distance cannot overflow.
-+      let limitDistance = limitOffset - iOffset
-       if n >= 0 {
+-      let limitOffset = limit._encodedOffset
+-      if n >= 0 {
 -        guard limitOffset < iOffset || result <= limitOffset else { return nil }
-+        guard limitDistance < 0 || n <= limitDistance else { return nil }
-       } else {
+-      } else {
 -        guard limitOffset > iOffset || result >= limitOffset else { return nil }
-+        guard limitDistance > 0 || n >= limitDistance else { return nil }
++      let l = limit._encodedOffset - iOffset
++      if n > 0 ? l >= 0 && l < n : l <= 0 && n < l {
++        return nil
        }
-+      let result = iOffset + n
++      let result = iOffset &+ n
        _precondition(result >= 0 && result <= _guts.count,
          "String index is out of bounds")
        return Index(_encodedOffset: result)._knownUTF8
---- a/test/stdlib/StringIndex.swift	2026-12-28 21:27:11
-+++ b/test/stdlib/StringIndex.swift	2026-12-28 21:27:11
-@@ -664,6 +664,27 @@
- }
- #endif
- 
-+suite.test("index(_:offsetBy:limitedBy:) with extreme offsets")
-+.forEach(in: simpleStrings) { s in
-+  func check<C: Collection>(_ c: C) {
-+    for i in c.indices {
-+      expectNil(c.index(i, offsetBy: .max, limitedBy: c.endIndex))
-+    }
-+    expectNil(c.index(c.endIndex, offsetBy: .max, limitedBy: c.endIndex))
-+    expectEqual(c.dropFirst().count, c.dropFirst().prefix(.max).count)
-+  }
-+  func checkBackward<C: BidirectionalCollection>(_ c: C) {
-+    expectNil(c.index(c.endIndex, offsetBy: .min, limitedBy: c.startIndex))
-+    expectNil(c.index(c.startIndex, offsetBy: .min, limitedBy: c.startIndex))
-+  }
-+  check(s.utf8)
-+  check(s.utf16)
-+  check(s[...].utf8)
-+  check(s[...].utf16)
-+  checkBackward(s.utf8)
-+  checkBackward(s.utf16)
-+}
+diff --git a/test/stdlib/StringIndex_limitedBy.swift b/test/stdlib/StringIndex_limitedBy.swift
+new file mode 100644
+index 0000000..7e180d3
+--- /dev/null
++++ b/test/stdlib/StringIndex_limitedBy.swift
+@@ -0,0 +1,70 @@
++// RUN: %target-run-simple-swift
 +
- suite.test("Global vs local grapheme cluster boundaries") {
-   guard #available(SwiftStdlib 5.7, *) else {
-     // Index navigation in 5.7 always rounds input indices down to the nearest
++// REQUIRES: executable_test
++// UNSUPPORTED: freestanding
++
++// Until 6.6, `index(_:offsetBy:limitedBy:)` of the UTF-8 and UTF-16 views
++// trapped if adding the distance to the offset of the index overflowed, even if
++// the limit prevented moving that far.
++// REQUIRES: stdlib_6_6_runtime
++// UNSUPPORTED: back_deployment_runtime
++
++import StdlibUnittest
++
++var suite = TestSuite("StringIndexLimitedByTests")
++defer { runAllTests() }
++
++let simpleStrings: [String] = [
++  "abcdefg",
++  "abéÏ𓀀",
++  "012345678901234567890",
++  "abéÏ012345678901234567890𓀀",
++  "😀😃🤢🤮👩🏿‍🎤🧛🏻‍♂️🧛🏻‍♂️👩‍👩‍👦‍👦",
++  "",
++]
++
++suite.test("UTF-8 and UTF-16 views") {
++  // Check all combinations of a start index, a limit and a destination, by
++  // default for every index in the view.
++  func check<View: BidirectionalCollection>(
++    _ view: View, at offsets: [Int]? = nil
++  ) where View.Index == String.Index {
++    let indices = Array(view.indices) + [view.endIndex]
++    let offsets = offsets ?? Array(indices.indices)
++    for i in offsets {
++      for limit in offsets {
++        for j in offsets {
++          let isBeyondLimit = i < j
++            ? i <= limit && limit < j
++            : limit <= i && j < limit
++          expectEqual(
++            view.index(
++              indices[i], offsetBy: j - i, limitedBy: indices[limit]),
++            isBeyondLimit ? nil : indices[j],
++            "\(View.self) i: \(i) j: \(j) limit: \(limit)")
++        }
++        if i <= limit {
++          expectNil(
++            view.index(
++              indices[i], offsetBy: .max, limitedBy: indices[limit]),
++            "\(View.self) i: \(i) limit: \(limit)")
++        }
++      }
++    }
++    expectEqual(
++      view.dropFirst().prefix(.max).count, view.dropFirst().count)
++  }
++
++  for string in simpleStrings {
++    check(string.utf8)
++    check(string.utf16)
++    check(string.dropFirst().utf8)
++    check(string.dropFirst().utf16)
++  }
++
++  // The UTF-16 view of a non-ASCII string uses breadcrumbs for long distances.
++  let long = String(repeating: "aé€𓀀", count: 40)
++  let offsets = [0, 1, 2, 63, 64, 65, 95, 96, 97, 127, 128, 129, 198, 199, 200]
++  check(long.utf8, at: offsets)
++  check(long.utf16, at: offsets)
++}
