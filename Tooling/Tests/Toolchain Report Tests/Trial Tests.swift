@@ -35,6 +35,7 @@ import Testing
         var fired = Self.trial(.fires)
         fired.line = .stable
         #expect(Trial.State().changed(by: [quiet, fired]) == [quiet])
+        #expect(Trial.State(marker: "<!-- trial 6.5=unrun@76453fdde1c598a -->").comment(on: [quiet], run: nil) == nil)
     }
 
     @Test func `another message stands until a newer version fires`() {

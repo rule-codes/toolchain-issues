@@ -58,7 +58,7 @@ extension Trial {
             let fired = trials.contains { $0.outcome == .fires }
             return trials.filter { trial in
                 trial.line != .stable
-                    && (trial.outcome != .differs || fired || results[trial.line] != nil)
+                    && (trial.outcome != .differs || fired || results[trial.line].map { $0.outcome != .unrun } == true)
                     && changes(by: trial)
             }
         }
