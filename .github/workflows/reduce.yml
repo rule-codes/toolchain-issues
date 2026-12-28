@@ -10,6 +10,7 @@ name: Reduce
 #   change.diff  optional: applied with git apply to the dependency, or else to the root
 #   command      optional: the build command (default: native build of TARGET with TRAITS)
 #   flags        optional: more flags for the build command
+#   retry        optional: one more try where swift build dies (132, 139) before any module is built
 #   run.ps1      optional: a script that takes the place of the build (Windows), with its own notices
 # Each leg ends with a notice that names the case and its outcome: ok, fail
 # (with the exit status) or hang (the limit was reached). Before a hung build

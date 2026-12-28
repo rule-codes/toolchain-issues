@@ -93,7 +93,21 @@ if [ -f "$dir/before" ]; then
 fi
 echo "${command[*]}"
 log="$RUNNER_TEMP/build.log"
-(cd "$work" && "${command[@]}") > "$log" 2>&1 &
+# A case with a file retry gets one more try where swift build dies before any module is built (toolchain-issues#90).
+retry=""
+[ -f "$dir/retry" ] && retry=1
+build() {
+  "${command[@]}"
+  local status=$?
+  if [ -n "$retry" ] && { [ "$status" -eq 132 ] || [ "$status" -eq 139 ]; } \
+    && [ -z "$(find "$scratch" -path '*/debug/*' -name '*.swiftmodule' -print -quit 2> /dev/null)" ]; then
+    echo "::warning title=$CASE::swift build died with $status before any module was built: one more try"
+    "${command[@]}"
+    status=$?
+  fi
+  return "$status"
+}
+(cd "$work" && build) > "$log" 2>&1 &
 pid=$!
 
 compilers() {
@@ -142,6 +156,7 @@ done
 wait "$pid"
 status=$?
 elapsed=$(( $(date +%s) - start ))
+grep '^::warning' "$log"
 echo "::group::build log (last 60 lines)"
 tail -n 60 "$log"
 echo "::endgroup::"
