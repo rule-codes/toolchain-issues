@@ -150,7 +150,9 @@ jobs:
       max-parallel: 10
       matrix:
         issue: ${{ fromJson(needs.plan.outputs.linux) }}
-    steps:
+    env:
+      LINE: "6.4"
+    steps: &trial
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -159,8 +161,20 @@ jobs:
         env:
           ISSUE: ${{ matrix.issue }}
         run: |
-          swift --version
-          swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests"
+          mkdir -p trial
+          cp "$ISSUE/ISSUE" trial/record
+          echo "$LINE" > trial/line
+          swift --version 2>&1 | tee trial/version
+          status=0
+          swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests" 2>&1 | tee trial/log || status=$?
+          echo "$status" > trial/status
+          exit "$status"
+      - name: Keep the result
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: trial-${{ env.LINE }}-${{ matrix.issue }}
+          path: trial/
 
   linux-arm64:
     name: ${{ matrix.issue }} · Linux aarch64 · release
@@ -188,7 +202,7 @@ jobs:
 
   # The newest test version of Swift's main and of Swift 6.5, each in the same
   # configuration as the release leg, so that a red leg differs from it only in
-  # the toolchain. Each leg keeps its result for the record job.
+  # the toolchain. Each leg, the release one too, keeps its result for the record job.
   nightly:
     name: ${{ matrix.issue }} · Linux · nightly
     needs: plan
@@ -203,29 +217,7 @@ jobs:
         issue: ${{ fromJson(needs.plan.outputs.linux) }}
     env:
       LINE: main
-    steps: &trial
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Test
-        shell: bash
-        env:
-          ISSUE: ${{ matrix.issue }}
-        run: |
-          mkdir -p trial
-          cp "$ISSUE/ISSUE" trial/record
-          echo "$LINE" > trial/line
-          swift --version 2>&1 | tee trial/version
-          status=0
-          swift test -c release --filter "$(tr - _ <<< "$ISSUE")_Tests" 2>&1 | tee trial/log || status=$?
-          echo "$status" > trial/status
-          exit "$status"
-      - name: Keep the result
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: trial-${{ env.LINE }}-${{ matrix.issue }}
-          path: trial/
+    steps: *trial
 
   nightly-6-5:
     name: ${{ matrix.issue }} · Linux · 6.5 nightly
@@ -245,7 +237,7 @@ jobs:
 
   record:
     name: Write changed results in the records
-    needs: [plan, nightly, nightly-6-5]
+    needs: [plan, linux, nightly, nightly-6-5]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.plan.outputs.linux != '[]' }}
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/swift:6.4.2-noble

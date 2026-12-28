@@ -11,11 +11,36 @@ import Testing
         Trial.State(marker: "<!-- trial 6.5=fires@76453fdde1c598a main=differs@e1de4d705f1c0d5 -->")
     }
 
-    @Test func `the outcome is read from the status and the test run line`() {
-        #expect(Trial.Outcome(status: 0, log: "Test run with 1 test passed") == .fires)
-        #expect(Trial.Outcome(status: 1, log: "Test run with 1 test failed") == .differs)
+    @Test func `a passing test fires only with its known issue`() {
+        #expect(Trial.Outcome(status: 0, log: "Test run with 1 test passed after 1 seconds with 1 known issue.") == .fires)
+        #expect(Trial.Outcome(status: 0, log: "Test run with 1 test passed after 1 seconds.") == .differs)
         #expect(Trial.Outcome(status: 1, log: "error: fatalError") == .unrun)
         #expect(Trial.Outcome(status: 0, log: "Test run with 0 tests passed") == .unrun)
+    }
+
+    @Test func `a failing test is read from the issues it recorded`() {
+        func outcome(_ issues: String...) -> Trial.Outcome {
+            let lines = issues.map { "Test reproducer() recorded an issue at Reproducer Tests.swift:1:1: \($0)" }
+            return Trial.Outcome(status: 1, log: (lines + ["Test run with 1 test failed after 1 seconds."]).joined(separator: "\n"))
+        }
+        #expect(outcome("Known issue was not recorded") == .differs)
+        #expect(outcome("Expectation failed: fired == false") == .fires)
+        #expect(outcome("Issue recorded") == .other)
+        #expect(outcome("Issue recorded", "Known issue was not recorded") == .other)
+    }
+
+    @Test func `a clean pass of a test that fired nowhere says nothing about a new record`() {
+        let quiet = Self.trial(.differs)
+        #expect(Trial.State().comment(on: [quiet], run: nil) == nil)
+        var fired = Self.trial(.fires)
+        fired.line = .stable
+        #expect(Trial.State().changed(by: [quiet, fired]) == [quiet])
+    }
+
+    @Test func `another message stands until a newer version fires`() {
+        let state = Trial.State(marker: "<!-- trial 6.5=other@76453fdde1c598a -->")
+        #expect(state.comment(on: [Self.trial(.fires)], run: nil) == nil)
+        #expect(state.comment(on: [Self.trial(.fires, revision: "aaaaaaaaaaaaaaa")], run: nil) != nil)
     }
 
     @Test func `a marker is read back as it was written`() {
@@ -49,7 +74,7 @@ import Testing
         let leg = root.appendingPathComponent("trial-6.5-x")
         try FileManager.default.createDirectory(at: leg, withIntermediateDirectories: true)
         let files = [
-            "record": "30\n", "line": "6.5\n", "status": "0\n", "log": "Test run with 1 test passed",
+            "record": "30\n", "line": "6.5\n", "status": "0\n", "log": "Test run with 1 test passed after 1 seconds with 1 known issue.",
             "version": "Swift version 6.5-dev (Swift 76453fdde1c598a)\nTarget: x86_64\n",
         ]
         for (name, contents) in files {

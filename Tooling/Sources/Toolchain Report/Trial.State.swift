@@ -48,11 +48,23 @@ extension Trial {
         }
 
         public func changes(by trial: Trial) -> Bool {
-            results[trial.line]?.outcome != trial.outcome || reads(trial)
+            if reads(trial) { return true }
+            guard let last = results[trial.line] else { return true }
+            if last.outcome == .other, trial.outcome == .fires { return last.revision != trial.revision }
+            return last.outcome != trial.outcome
+        }
+
+        public func changed(by trials: [Trial]) -> [Trial] {
+            let fired = trials.contains { $0.outcome == .fires }
+            return trials.filter { trial in
+                trial.line != .stable
+                    && (trial.outcome != .differs || fired || results[trial.line] != nil)
+                    && changes(by: trial)
+            }
         }
 
         public func comment(on trials: [Trial], run: String?) -> String? {
-            let changed = trials.filter(changes(by:))
+            let changed = changed(by: trials)
             guard !changed.isEmpty else { return nil }
             var next = self
             for trial in changed {

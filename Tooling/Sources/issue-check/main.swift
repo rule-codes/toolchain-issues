@@ -29,8 +29,8 @@ let usage = """
                             for the Windows toolchain on PATH), print the
                             Toolchain matrix table and stop
       --post                With --matrix or --record: also post on the issue
-      --record <directory>  Read the results the weekly run's test-version legs
-                            left in <directory>, and print, or with --post write,
+      --record <directory>  Read the results the weekly run's 6.4 and test-version
+                            legs left in <directory>, and print, or with --post write,
                             a comment on each record whose result changed
       --layout [<root>]     Check every swift-issue-*/ folder under <root> (default:
                             the current directory): an ISSUE file naming an open
@@ -128,7 +128,7 @@ if let results {
             ".[] | select(.author_association == \"OWNER\" or .author_association == \"MEMBER\" or .author_association == \"COLLABORATOR\" or .author_association == \"CONTRIBUTOR\" or .user.login == \"github-actions[bot]\") | .body | select(startswith(\"\(Trial.State.opening)\")) | split(\"\\n\")[0]"])
         let state = Trial.State(marker: markers.split(whereSeparator: \.isNewline).last.map(String.init) ?? "")
         guard let comment = state.comment(on: own, run: run) else { continue }
-        print("- #\(record): " + own.filter(state.changes(by:)).map { "\($0.line.rawValue) \($0.outcome.rawValue)" }.joined(separator: ", "))
+        print("- #\(record): " + state.changed(by: own).map { "\($0.line.rawValue) \($0.outcome.rawValue)" }.joined(separator: ", "))
         if posts { _ = try gh(["api", "repos/\(repository)/issues/\(record)/comments", "-f", "body=\(comment)"]) }
     }
     exit(0)
