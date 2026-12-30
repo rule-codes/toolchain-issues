@@ -30,12 +30,14 @@ public struct Matrix: Sendable {
     /// `xcode-<version>` runs the command as written, through that Xcode (see
     /// `environment(for:)`); `windows-<name>` runs it on the toolchain on
     /// `PATH`, which CI installed; anything else runs through
-    /// `swiftly run … +<name>`.
+    /// `swiftly run … +<name>`. Only the build runs through a toolchain, not the
+    /// program it made.
     public static func arguments(_ command: [String], on toolchain: String) -> [String] {
         if toolchain.hasPrefix("xcode") { return command }
-        let tool = command.first == "xcrun" ? Array(command.dropFirst()) : command
-        if Platform(toolchain: toolchain) == .windows { return tool }
-        return ["swiftly", "run"] + tool + ["+" + toolchain]
+        var command = Command(command)
+        if command.build.first == "xcrun" { command.build.removeFirst() }
+        if Platform(toolchain: toolchain) != .windows { command.build = ["swiftly", "run"] + command.build + ["+" + toolchain] }
+        return command.words
     }
 
     /// The environment that runs `toolchain`: for `xcode-<version>`, the

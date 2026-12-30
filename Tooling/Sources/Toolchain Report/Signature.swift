@@ -44,6 +44,9 @@ extension Signature {
         "CrashRecoveryContext", "llvm::CrashRecoveryContext", "_assert", "<deduplicated_symbol>",
     ]
 
+    /// The line `Command` adds when a signal ends the built program, before the signal.
+    static let programEnd = "Program ended by signal "
+
     /// Reads a signature from command output, keeping `frameCount` frames.
     public init(output: String, frameCount: Int = 4, required: [String] = []) {
         // `.newlines` also splits Windows' CRLF.
@@ -55,6 +58,7 @@ extension Signature {
         for line in lines {
             if assertion == nil, let text = Signature.assertionText(line) { assertion = text }
             if let text = Signature.phaseText(line) { phase = text }
+            if line.hasPrefix(Signature.programEnd) { phase = line }
             if let frame = Signature.frameName(line) {
                 if Signature.handlerPrefixes.contains(where: { frame.hasPrefix($0) }) { continue }
                 if frames.last == frame { continue }
@@ -66,6 +70,7 @@ extension Signature {
             || assertion != nil
             || output.contains("failed due to signal")
             || output.contains("Program arguments:")
+            || phase?.hasPrefix(Signature.programEnd) == true
         self.init(
             crashed: crashed,
             assertion: assertion,
@@ -91,9 +96,10 @@ extension Signature {
     /// Across toolchains the top frames shift (inlining differs between
     /// Xcode's and swift.org's builds, and an assertions build stops earlier),
     /// so this asks for less than `matches`: the same phase, and at least one
-    /// shared frame outside LLVM.
+    /// shared frame outside LLVM. A built program has a phase and no frames.
     public func sharesDefect(with other: Signature) -> Bool {
         guard crashed, other.crashed, phase == other.phase else { return false }
+        if phase?.hasPrefix(Signature.programEnd) == true { return true }
         let ours = Set(frames.filter { !$0.hasPrefix("llvm::") })
         return other.frames.contains { ours.contains($0) }
     }

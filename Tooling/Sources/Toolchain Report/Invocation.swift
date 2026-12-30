@@ -17,6 +17,8 @@ public struct Invocation: Sendable {
 
     public struct Result: Sendable {
         public var status: Int32
+        /// The signal that ended the command, if one did.
+        public var signal: Int32?
         public var output: String
         public var timedOut: Bool
     }
@@ -33,7 +35,7 @@ public struct Invocation: Sendable {
     /// command that is not found exits 127, as from a shell.
     public func run() throws -> Result {
         let name = arguments.first ?? ""
-        guard let executable = Invocation.executable(name, environment: environment ?? ProcessInfo.processInfo.environment) else {
+        guard let executable = Invocation.executable(name, in: directory, environment: environment ?? ProcessInfo.processInfo.environment) else {
             return Result(status: 127, output: "\(name): command not found on PATH\n", timedOut: false)
         }
         let process = Process()
@@ -68,15 +70,16 @@ public struct Invocation: Sendable {
         process.waitUntilExit()
         pipe.fileHandleForReading.readabilityHandler = nil
         collected.append(pipe.fileHandleForReading.readDataToEndOfFile())
-        return Result(status: process.terminationStatus, output: collected.string, timedOut: timedOut)
+        let signal = process.terminationReason == .uncaughtSignal ? process.terminationStatus : nil
+        return Result(status: process.terminationStatus, signal: signal, output: collected.string, timedOut: timedOut)
     }
 }
 
 extension Invocation {
-    /// `name` as an executable file: itself when it is a path, else the first
-    /// match on `PATH`. On Windows, `PATH` is `Path` and `;`-separated, and a
+    /// `name` as an executable file: itself when it is a path, read from
+    /// `directory`, else the first match on `PATH`. On Windows, `PATH` is `Path` and `;`-separated, and a
     /// name without an extension also matches with each of `PATHEXT`'s.
-    static func executable(_ name: String, environment: [String: String]) -> URL? {
+    static func executable(_ name: String, in directory: URL, environment: [String: String]) -> URL? {
         #if os(Windows)
         let separator: Character = ";"
         let isPath = name.contains("/") || name.contains("\\")
@@ -92,10 +95,10 @@ extension Invocation {
         func variable(_ key: String) -> String? { environment[key] }
         let extensions = [""]
         #endif
-        if isPath { return URL(fileURLWithPath: name) }
-        for directory in (variable("PATH") ?? "").split(separator: separator) {
+        if isPath { return URL(fileURLWithPath: name, relativeTo: directory).absoluteURL }
+        for folder in (variable("PATH") ?? "").split(separator: separator) {
             for suffix in extensions {
-                let candidate = URL(fileURLWithPath: String(directory)).appendingPathComponent(name + suffix)
+                let candidate = URL(fileURLWithPath: String(folder)).appendingPathComponent(name + suffix)
                 // On Windows, isExecutableFile is true for some missing files
                 // (gh.COM next to gh.exe, on GitHub's runner), so also ask
                 // that the file exist.

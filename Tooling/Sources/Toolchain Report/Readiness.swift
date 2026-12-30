@@ -60,7 +60,7 @@ public enum Readiness: String, CaseIterable, Sendable {
         if let signature, signature.crashed {
             // Windows toolchains print unsymbolized frames, so there a
             // `requires:` line (the verifier's or abort's own text) identifies it.
-            require(!signature.frames.isEmpty || signature.assertion != nil || !signature.required.isEmpty, .signature, "a crash signature needs an assertion, at least one frame, or a `requires:` line")
+            require(!signature.frames.isEmpty || signature.assertion != nil || !signature.required.isEmpty || signature.phase?.hasPrefix(Signature.programEnd) == true, .signature, "a crash signature needs an assertion, at least one frame, or a `requires:` line")
         }
 
         // Toolchain matrix: the current release, the release branch's latest
@@ -120,6 +120,9 @@ public enum Readiness: String, CaseIterable, Sendable {
         require(commandLine != nil, .reproduction, "exactly one command, in one ```sh block")
         if owner?.takesPackage != true, let commandLine {
             require(report.fileName != nil, .reproduction, "the command compiles exactly one .swift file")
+            if let problem = Command(commandLine.split(separator: " ").map(String.init)).problem {
+                findings.append(Finding(field: .reproduction, message: problem))
+            }
             for token in ["swift build", "xcodebuild", " -I", " -L", " -F", "Package.swift", ".build/"] where commandLine.contains(token) {
                 findings.append(Finding(field: .reproduction, message: "the command uses `\(token.trimmingCharacters(in: .whitespaces))`: a single-file reproduction needs no package or search paths"))
             }

@@ -93,7 +93,9 @@ body:
       label: Minimal reproduction
       description: >
         One ```swift block (the whole file) and one ```sh block with the one
-        command that fails. No package, no dependency, no rule.codes code.
+        command that fails. For a bug that shows only when the compiled program
+        runs: `swiftc repro.swift -o repro && ./repro`. No package, no
+        dependency, no rule.codes code.
   - type: input
     id: reproduces-on
     attributes:

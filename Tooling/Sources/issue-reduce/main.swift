@@ -8,6 +8,10 @@ let usage = """
     only while the command still fails with the input's signature: assertion
     text, innermost pretty-stack phase, and the top stack frames.
 
+    For a bug that shows only when the compiled program runs, end the command
+    with '&&' and the program, quoted so that your shell leaves it alone. The
+    signature then says which signal ended the program.
+
     OPTIONS:
       -o, --output <path>    Reduced file (default: <input>.reduced.swift)
       --frames <n>           Stack frames in the signature (default: 4)
@@ -22,6 +26,7 @@ let usage = """
 
     EXAMPLE:
       issue-reduce all.swift -- xcrun swiftc -O -wmo -DDEBUG -c {} -o /dev/null
+      issue-reduce run.swift --require 'got 1' -- swiftc {} -o repro '&&' ./repro
     """
 
 func fail(_ message: String) -> Never {

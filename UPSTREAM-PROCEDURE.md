@@ -42,7 +42,7 @@ issue-check <N> --matrix <release>,<6.x.x-snapshot-…>,<main-snapshot-…> --po
 ```
 
 - Reproduce from the original sources, never from a quoted log. Vary one build setting at a time and keep only those the failure needs.
-- Take the signature on the toolchain you name in **Reproduces on**. A wrong-diagnostic bug adds `--require "<text>"`. A miscompile is reduced by hand with an executable that exits non-zero on the wrong result. A Windows signature has no frame names, so it always adds a `--require`.
+- Take the signature on the toolchain you name in **Reproduces on**. A wrong-diagnostic bug adds `--require "<text>"`. A bug that shows only when the compiled program runs has the command `swiftc repro.swift -o repro && ./repro`, with the `&&` quoted for `issue-reduce`: the program prints what `--require` asks for, or is ended by a signal, which the signature then names. A Windows signature has no frame names, so it always adds a `--require`.
 - The reducer only deletes and simplifies. Finish by hand: move bodies to top level, replace parameters with literals, rename everything to short neutral names, and re-run the reducer after each change. Record an A/B result for every ingredient that's left.
 - The matrix is the table `issue-check --matrix … --post` posts on the issue. A `windows-` row needs a run on Windows. If the bug passes on main, bisect between main snapshots to find the fix, and then the most you can file is a cherry-pick request. If an older release passes, bisect the regression the same way.
 

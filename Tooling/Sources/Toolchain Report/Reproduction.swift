@@ -45,7 +45,7 @@ public struct Reproduction: Sendable {
         }
         let version = try Invocation(arguments: versionArguments, directory: directory, environment: environment, timeout: 120).run().output
             .components(separatedBy: .newlines).first { $0.contains("Swift version") } ?? "unknown"
-        var result = try Invocation(arguments: arguments, directory: directory, environment: environment, timeout: timeout).run()
+        var result = try Command(arguments).run(in: directory, environment: environment, timeout: timeout)
         result.output = Symbolizer.symbolize(result.output)
         return Outcome(reproduced: !result.timedOut && signature.matches(result.output), version: version, output: result.output)
     }

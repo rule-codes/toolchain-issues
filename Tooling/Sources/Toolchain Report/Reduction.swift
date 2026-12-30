@@ -8,7 +8,8 @@ import Synchronization
 /// still fails with the same `signature`; the reduction stops at a fixed
 /// point, a full pass in which no step is kept.
 public struct Reduction: Sendable {
-    /// The command; the token `{}` stands for the source file.
+    /// The command; the token `{}` stands for the source file, and `&&` stands
+    /// before the program the command builds.
     public var command: [String]
     public var fileName: String
     public var signature: Signature
@@ -54,7 +55,7 @@ public struct Reduction: Sendable {
         defer { try? FileManager.default.removeItem(at: directory) }
         try source.write(to: directory.appendingPathComponent(fileName), atomically: true, encoding: .utf8)
         let arguments = command.map { $0.replacingOccurrences(of: "{}", with: fileName) }
-        var result = try Invocation(arguments: arguments, directory: directory, environment: environment, timeout: timeout).run()
+        var result = try Command(arguments).run(in: directory, environment: environment, timeout: timeout)
         result.output = Symbolizer.symbolize(result.output)
         return result
     }
