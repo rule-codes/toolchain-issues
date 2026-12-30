@@ -187,3 +187,9 @@ Could the non-container part go to 6.5 separately?
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Filing record
+
+Approved by Coen: 2026-12-30 ("Yes", to posting this comment under his account).
+
+Filed: https://github.com/swiftlang/swift/pull/94053#issuecomment-8226754964
