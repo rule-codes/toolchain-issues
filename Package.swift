@@ -35,6 +35,7 @@ let folders = [
     "swift-issue-debuginfo-integer-generic-above-uint32",
     "swift-issue-debuginfo-typealias-parent-retroactive-conformance",
     "swift-issue-embedded-onone-outlined-destroy-enum-payload-noncopyable-deinit",
+    "swift-issue-embedded-remove-metatype-arguments-delegating-init",
     "swift-issue-embedded-specialized-witness-table-emitted-twice",
     "swift-issue-embedded-specialized-witness-table-stdlib-associated-conformance",
     "swift-issue-embedded-top-level-await-missing-concurrency-module-abort",

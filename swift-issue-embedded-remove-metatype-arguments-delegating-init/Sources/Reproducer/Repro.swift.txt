@@ -1,0 +1,33 @@
+public struct Failed: Error {
+  let reason: String
+  let file: String
+}
+public struct Tag: Sendable { var number: UInt }
+public struct Node: Sendable { var bytes: ArraySlice<UInt8> }
+
+public protocol Failure: Error { init(_ error: Failed) }
+extension Failed: Failure { public init(_ error: Failed) { self = error } }
+
+public protocol Parseable {
+  associatedtype Failing: Failure = Failed
+  init(node: Node) throws(Failing)
+}
+public protocol Taggable: Parseable {
+  static var tag: Tag { get }
+  init(node: Node, tag: Tag) throws(Failing)
+}
+
+extension Taggable {
+  public init(node: Node) throws(Failing) { try self.init(node: node, tag: Self.tag) }
+}
+
+public protocol Whole: Taggable where Failing == Failed { init(whole: ArraySlice<UInt8>) throws(Failed) }
+extension Whole {
+  public static var tag: Tag { Tag(number: 2) }
+  public init(node: Node, tag: Tag) throws(Failed) { self = try Self(whole: node.bytes) }
+}
+extension ArraySlice: Parseable where Element == UInt8 {}
+extension ArraySlice: Taggable where Element == UInt8 {}
+extension ArraySlice: Whole where Element == UInt8 {
+  public init(whole: ArraySlice<UInt8>) throws(Failed) { self = whole }
+}
