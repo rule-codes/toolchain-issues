@@ -63,7 +63,7 @@ Verdict: no issue; swiftlang/swift#94053 probably fixes it, so a comment there a
 ```swift
 import Distributed
 
-struct System: DistributedActorSystem, DistributedTargetInvocationEncoder, DistributedTargetInvocationDecoder, DistributedTargetInvocationResultHandler {
+final class System: DistributedActorSystem, DistributedTargetInvocationEncoder, DistributedTargetInvocationDecoder, DistributedTargetInvocationResultHandler {
   typealias SerializationRequirement = Codable
   typealias InvocationDecoder = System
   typealias ResultHandler = System
@@ -79,13 +79,13 @@ struct System: DistributedActorSystem, DistributedTargetInvocationEncoder, Distr
   }
 
   func recordGenericSubstitution<T>(_: T.Type) {}
-  mutating func recordArgument<V: Codable>(_: RemoteCallArgument<V>) throws {}
-  mutating func recordReturnType<R: Codable>(_: R.Type) throws {}
+  func recordArgument<V: Codable>(_: RemoteCallArgument<V>) throws {}
+  func recordReturnType<R: Codable>(_: R.Type) throws {}
   func recordErrorType<E>(_: E.Type) {}
   func doneRecording() {}
 
   func decodeGenericSubstitutions() -> [Any.Type] { [$Greeter.self] }
-  mutating func decodeNextArgument<A: Codable>() throws -> A { fatalError("decode \(A.self)") }
+  func decodeNextArgument<A: Codable>() throws -> A { fatalError("decode \(A.self)") }
   func decodeErrorType() -> Any.Type? { nil }
   func decodeReturnType() -> Any.Type? { nil }
 
@@ -117,22 +117,23 @@ main-snapshot-2026-12-11
 
 ### Reduction record
 
-- Reduced by hand, from 2,962 to 1,844 bytes. Each method of `System` is needed to compile.
-- `issue-reduce repro.swift --keep-arguments --require 'Fatal error: decode Greeter' -- swiftly run swiftc {} -o repro +main-snapshot-2026-12-11 '&&' ./repro`: `Reduced 1844 → 1840 bytes (33 lines) in 1 steps, 293 runs, 2 passes (last pass kept nothing: fixed point)`. The step drops the last `try`, which the program keeps for its reader.
+- Reduced by hand, from 2,962 to 1,822 bytes.
+- `issue-reduce repro.swift --keep-arguments --require 'Fatal error: decode Greeter' -- swiftly run swiftc {} -o repro +main-snapshot-2026-12-11 '&&' ./repro`: `Reduced 1822 → 1818 bytes (33 lines) in 1 steps, 291 runs, 2 passes (last pass kept nothing: fixed point)`. The step drops the last `try`, which the program keeps for its reader.
+- Shorter forms not taken, since they weaken the report: `SerializationRequirement = Any`, a call of `executeDistributedTarget` with a mangled name written out, and the library's own result handler through `unsafeBitCast`.
 - The same result with `-O` and with `-swift-version 6`, and with the toolchain's own `libswiftDistributed` as with that of macOS.
-- An independent reviewer reproduced the longer program from its draft alone, on both snapshots, and made this one. A new reviewer has not yet seen this one.
+- Independent review: reproduced from the draft alone on both snapshots, 2026-12-30, by a third reviewer; the first two each made the program smaller. No declaration, call, constraint, conformance or argument could be removed, in 2,994 variants. `final` can go, with a warning that is an error in Swift 6 mode, and `.Type` in three signatures; both are kept. The corrections to the text are adopted, except that the list of what a 6.5 change needs is left out.
 - Seen beside it, not reduced: a program that passed `some P` through the stub crashed as well, on 6.4.4 and on both snapshots, although the right type was decoded in this small program. It may be another bug.
 
 ### Upstream draft
 
 Comment on swiftlang/swift#94053:
 
-The requirement accessor change in this PR also seems to fix a crash that exists today without containers, on main and on 6.5.x: a plain `any P` parameter, called through the `$P` stub. `decodeNextArgument` is then asked for `any P` instead of `$P`, and a real decoder crashes on the missing conformance. Through the concrete actor type it is asked for `$P`.
+The requirement accessor change here also seems to fix a crash that exists today without containers, on main and 6.5.x. `distributed_actor_resolvable_stub_any_return.swift` describes it for results. It also happens for a plain `any P` parameter called through the `$P` stub; `echo` there passes one, but I think the fake decoder's `as? Argument` would not show it. `decodeNextArgument` is asked for `any P` instead of `$P`, so a decoder that calls `A(from:)` crashes on the missing conformance. Through the concrete actor type it is asked for `$P`.
 
 ```swift
 import Distributed
 
-struct System: DistributedActorSystem, DistributedTargetInvocationEncoder, DistributedTargetInvocationDecoder, DistributedTargetInvocationResultHandler {
+final class System: DistributedActorSystem, DistributedTargetInvocationEncoder, DistributedTargetInvocationDecoder, DistributedTargetInvocationResultHandler {
   typealias SerializationRequirement = Codable
   typealias InvocationDecoder = System
   typealias ResultHandler = System
@@ -148,13 +149,13 @@ struct System: DistributedActorSystem, DistributedTargetInvocationEncoder, Distr
   }
 
   func recordGenericSubstitution<T>(_: T.Type) {}
-  mutating func recordArgument<V: Codable>(_: RemoteCallArgument<V>) throws {}
-  mutating func recordReturnType<R: Codable>(_: R.Type) throws {}
+  func recordArgument<V: Codable>(_: RemoteCallArgument<V>) throws {}
+  func recordReturnType<R: Codable>(_: R.Type) throws {}
   func recordErrorType<E>(_: E.Type) {}
   func doneRecording() {}
 
   func decodeGenericSubstitutions() -> [Any.Type] { [$Greeter.self] }
-  mutating func decodeNextArgument<A: Codable>() throws -> A { fatalError("decode \(A.self)") }
+  func decodeNextArgument<A: Codable>() throws -> A { fatalError("decode \(A.self)") }
   func decodeErrorType() -> Any.Type? { nil }
   func decodeReturnType() -> Any.Type? { nil }
 
@@ -178,11 +179,11 @@ swiftc repro.swift -o repro && ./repro
 
 This prints `Fatal error: decode Greeter`; I expect `decode $Greeter`. Tried on macOS arm64 with the main and 6.5.x snapshots of 2026-12-11. I have not built this PR.
 
-Could this part go to 6.5 separately from the container support?
+Could the non-container part go to 6.5 separately?
 
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
-- [ ] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+- [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
