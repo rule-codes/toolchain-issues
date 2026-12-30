@@ -106,7 +106,7 @@ struct Reproducer {
     static func stillFails(_ file: String, with marker: String) {
         guard let fired = fails(file, with: marker) else { return }
         withKnownIssue("https://github.com/rule-codes/toolchain-issues/issues/124") {
-            #expect(fired == false, "\(file) compiles once its limit is lifted: rule-codes/Issues#271 then starts")
+            #expect(fired == false, "\(file) compiles, which Swift refuses on purpose; the top-level suite is the final form (rule-codes/Issues#271)")
         }
     }
 
