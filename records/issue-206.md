@@ -16,7 +16,13 @@ It goes on the open draft pull request swiftlang/swift#94053.
 
 ### Crash signature
 
-None yet. The bug shows only when the compiled program runs, and `issue-check --run` runs one command without a shell. `swift repro.swift` does not show it: the interpreter stops earlier with `targetAccessorNotFound`.
+```
+crashed: yes
+phase: Program ended by signal 5
+requires: Fatal error: decode Greeter
+```
+
+From `issue-reduce` on main-snapshot-2026-12-11. The signal is the program's own `fatalError`. `swift repro.swift` does not show the bug: the interpreter stops earlier with `targetAccessorNotFound`.
 
 ### Toolchain matrix
 
@@ -111,7 +117,8 @@ main-snapshot-2026-12-11
 
 ### Reduction record
 
-- Reduced by hand, from 2,962 to 1,844 bytes; `issue-reduce` was not run. Each method of `System` is needed to compile.
+- Reduced by hand, from 2,962 to 1,844 bytes. Each method of `System` is needed to compile.
+- `issue-reduce repro.swift --keep-arguments --require 'Fatal error: decode Greeter' -- swiftly run swiftc {} -o repro +main-snapshot-2026-12-11 '&&' ./repro`: `Reduced 1844 → 1840 bytes (33 lines) in 1 steps, 293 runs, 2 passes (last pass kept nothing: fixed point)`. The step drops the last `try`, which the program keeps for its reader.
 - The same result with `-O` and with `-swift-version 6`, and with the toolchain's own `libswiftDistributed` as with that of macOS.
 - An independent reviewer reproduced the longer program from its draft alone, on both snapshots, and made this one. A new reviewer has not yet seen this one.
 - Seen beside it, not reduced: a program that passed `some P` through the stub crashed as well, on 6.4.4 and on both snapshots, although the right type was decoded in this small program. It may be another bug.
@@ -175,7 +182,7 @@ Could this part go to 6.5 separately from the container support?
 
 ### Readiness
 
-- [ ] The reproduction is one file and one command, and uses no rule.codes code or third-party package.
+- [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [ ] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
