@@ -31,6 +31,7 @@ let folders = [
     "swift-issue-conditional-extension-typealias-name-capture",
     "swift-issue-copypropagation-noncopyable-observer-leak",
     "swift-issue-copytoborrow-cross-module-actor-state-miscompile",
+    "swift-issue-coro-split-merged-swifterror-store",
     "swift-issue-cross-import-overlay-off-by-default",
     "swift-issue-debuginfo-closure-type-conditional-retroactive-conformance",
     "swift-issue-debuginfo-implicit-typealias-conditional-extension",

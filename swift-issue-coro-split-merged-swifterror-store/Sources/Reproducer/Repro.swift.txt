@@ -1,0 +1,9 @@
+struct F: Error { var o: AnyObject }
+struct K { var a, b, c: String }
+@_silgen_name("a") func a() throws -> K
+@_silgen_name("c") func c(_: K, _: String) throws(F) -> String
+@_silgen_name("d") func d(_: K) async
+@_silgen_name("e") func e(_: String) throws -> String
+func p() -> String { do { return try e("") } catch { fatalError() } }
+func m() throws -> String { try c(a(), p()) }
+func t() async throws { let k = try a(); _ = try m(); await d(k) }
