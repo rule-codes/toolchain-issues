@@ -1,0 +1,4 @@
+protocol P { associatedtype A: P }
+struct W<B: P>: P { typealias A = B }
+func g<T: P>(_: T) -> any P { W<T.A>() }
+func f(_ p: any P) { _ = g(p) }

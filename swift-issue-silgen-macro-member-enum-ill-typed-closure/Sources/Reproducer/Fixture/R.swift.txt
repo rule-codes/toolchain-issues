@@ -1,0 +1,4 @@
+@attached(member, names: named(f)) macro M() = #externalMacro(module: "Plugin", type: "M")
+
+// With `struct` in place of `enum`, `names: arbitrary`, or `f` written by hand, the compiler reports the wrong type.
+@M enum E { case a }

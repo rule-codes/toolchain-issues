@@ -1,0 +1,9 @@
+final class C {}
+func test() {
+    var a = C()
+    _ = isKnownUniquelyReferenced(&a)
+    let b = a
+    _ = isKnownUniquelyReferenced(&a)
+    withExtendedLifetime(b) {}
+    _ = isKnownUniquelyReferenced(&a)
+}

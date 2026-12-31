@@ -1,0 +1,2 @@
+extension Array: @retroactive Error where Element: Error {}
+func f<T: Error>(_: () -> Result<Int, [T]>) {}

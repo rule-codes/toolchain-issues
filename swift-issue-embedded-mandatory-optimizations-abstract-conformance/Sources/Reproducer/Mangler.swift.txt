@@ -1,0 +1,4 @@
+protocol P {}
+struct W<B>: P {}
+func g<T: P>(_: T) -> any P { W<T>() }
+func f(_ p: any P) { _ = g(p) }
