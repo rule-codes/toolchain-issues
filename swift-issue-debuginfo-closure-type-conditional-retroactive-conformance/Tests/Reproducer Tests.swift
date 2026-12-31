@@ -7,7 +7,7 @@ import Testing
 @Suite
 struct ClosureTypeConditionalRetroactiveConformanceReproducer {
 
-    static let markers: [String] = ["While mangling type for debugger type"]
+    static let markers: [String] = ["While mangling type for debugger type", "Need a generic signature to resolve conformance"]
 
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         static func bugFires() -> Bool? {

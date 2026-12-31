@@ -7,6 +7,8 @@ import Testing
 @Suite
 struct EmbeddedAbstractConformanceReproducer {
 
+    static let markers: [String] = ["Abort: function appendType at ASTMangler.cpp", "at Conformance.swift:"]
+
     #if canImport(Glibc) || canImport(Musl) || canImport(Darwin) || os(Windows)
         enum Verdict {
             case tested(fired: Bool)
@@ -52,7 +54,7 @@ struct EmbeddedAbstractConformanceReproducer {
                 Issue.record("swiftc ran past its time limit")
                 return nil
             }
-            if result.output.contains("While running pass") && result.output.contains("MandatoryPerformanceOptimizations") { return .tested(fired: true) }
+            if markers.contains(where: result.output.contains) { return .tested(fired: true) }
             if result.status == 0 || result.output.contains("#EmbeddedRestrictions") { return .tested(fired: false) }
             Issue.record("swiftc failed without the record's markers (exit \(result.status)):\n\(result.output.suffix(3000))")
             return nil
