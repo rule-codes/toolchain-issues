@@ -15,12 +15,12 @@ struct EmbeddedAbstractConformanceReproducer {
             case notApplicable(String)
         }
 
-        static func verdict(_ name: String) -> Verdict? {
+        static func verdict(_ file: String) -> Verdict? {
             let source = URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent()
-                .appendingPathComponent("Sources/Reproducer/\(name).swift.txt")
+                .appendingPathComponent("Sources/Reproducer/\(file)")
             let work = FileManager.default.temporaryDirectory
-                .appendingPathComponent("issue-72-\(name)-\(ProcessInfo.processInfo.processIdentifier)")
+                .appendingPathComponent("issue-72-\(file)-\(ProcessInfo.processInfo.processIdentifier)")
             // swiftlint:disable:next no_try_optional
             defer { try? FileManager.default.removeItem(at: work) }
             do {
@@ -115,9 +115,9 @@ struct EmbeddedAbstractConformanceReproducer {
             return (process.terminationStatus, output, timedOut)
         }
 
-        @Test(arguments: ["Conformance", "Mangler"])
-        func reproducer(_ name: String) {
-            switch Self.verdict(name) {
+        @Test(arguments: ["Conformance.swift.txt", "Mangler.swift.txt"])
+        func reproducer(_ file: String) {
+            switch Self.verdict(file) {
             case nil:
                 Issue.record("no verdict: the reproduction could not be staged, built or run here (a reason recorded above, if any, says why)")
 
