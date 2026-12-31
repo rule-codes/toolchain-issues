@@ -1,0 +1,15 @@
+protocol P {
+    associatedtype Output
+}
+struct A: P {
+    typealias Output = Int
+}
+struct S<each V: P>: P {
+    typealias Output = (repeat (each V).Output)
+}
+extension P {
+    func map(_: (Output) -> Void) {}
+}
+func use() {
+    S<A, A>().map { _ = $0.0 }
+}

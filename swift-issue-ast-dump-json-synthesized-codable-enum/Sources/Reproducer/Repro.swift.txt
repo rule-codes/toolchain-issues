@@ -1,0 +1,3 @@
+enum P: Codable {
+    case positive
+}

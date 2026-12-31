@@ -23,6 +23,7 @@ func excluded(_ path: String) -> [String] {
 // SwiftPM caches a manifest by its text, so a listing from the file system would
 // go stale. `issue-check --layout` fails when this list and the folders differ.
 let folders = [
+    "swift-issue-ast-dump-json-synthesized-codable-enum",
     "swift-issue-ast-verifier-member-attribute-macro-enum-case",
     "swift-issue-astscope-member-attribute-macro-overlapping-scopes",
     "swift-issue-async-uint128-argument-aarch64-linux",
@@ -72,6 +73,7 @@ let folders = [
     "swift-issue-noncopyable-rawlayout-trailing-field-llvm-abort",
     "swift-issue-noncopyable-sametype-conditional-conformance",
     "swift-issue-noncopyable-sequence-conformance",
+    "swift-issue-pack-typealias-output-member-on-constructed-value",
     "swift-issue-pointer-arithmetic-linux-miscompile",
     "swift-issue-protocol-typealias-parent-noncanonical",
     "swift-issue-rawlayout-noncopyable-extension-rejection",
