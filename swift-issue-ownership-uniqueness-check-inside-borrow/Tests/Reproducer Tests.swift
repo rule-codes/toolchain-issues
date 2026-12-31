@@ -111,7 +111,7 @@ struct UniquenessCheckInsideBorrowReproducer {
             "https://github.com/rule-codes/toolchain-issues/issues/127",
             { #expect(fired == false) },
             when: {
-                #if compiler(<6.6)
+                #if compiler(<6.6) && !os(Windows)
                     true
                 #else
                     false
