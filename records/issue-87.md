@@ -95,7 +95,7 @@ New issue
 
 ```
 crashed: yes
-assertion: swiftJobRunFuncDecl && "Failed to find swift_job_run function decl"
+assertion: (swiftJobRunFuncDecl && "Failed to find swift_job_run function decl")
 phase: While evaluating request ASTLoweringRequest
 frame 0: ./nptl/pthread_kill.c:44:76
 frame 1: ./nptl/pthread_kill.c:78:10
