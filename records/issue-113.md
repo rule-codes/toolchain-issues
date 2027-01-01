@@ -145,3 +145,7 @@ So the patch is a correct first part, not the feature: a flat choice over a pack
 **The compiler's own tests, with the patch.** Everything under `test` except `Unit`, `SourceKit` and `benchmark`, and under `validation-test` the folders `Sema`, `SIL`, `SILGen`, `NameBinding`, `Parse`, `IRGen`, `crashers` and `crashers_fixed`: 23,842 tests, of which 19,954 passed, 73 failed as expected, 3,784 are not supported on this platform and 31 failed. The same 31 fail on the build without the patch. The C++ unit tests, the SourceKit tests and the other validation tests did not run. The patch adds one test, `test/Generics/parameter-pack-same-element-concrete-arguments.swift`: it passes with the patch and fails without it.
 
 **The upstream draft above needs a change before it can be posted.** Its last two sentences about the cause ("so it compares the whole pack with the scalar type. I read this in the source and have not tested a fix.") should say that a fix was tested, that the pack can be on either side, and that the solver and the runtime need work too. Posting still needs Coen's yes.
+
+## Whether to report it (1 January 2027)
+
+Not a new report. The fault is known upstream as swiftlang/swift#74979 (open on 17 December 2026), and the record holds a comment draft for it. SameElementRequirements is an experimental feature.

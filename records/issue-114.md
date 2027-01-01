@@ -111,3 +111,7 @@ Existing declarations do not change. To add `~Copyable` to a pack of a public de
 1. Check the rules above against what `MoveOnlyTuples` does now.
 2. Ask on the forum whether somebody already works on this, before a full pitch.
 3. Coen decides whether and when to post.
+
+## Whether to report it (1 January 2027)
+
+Not a compiler fault: a parameter pack of noncopyable types is a gap in the language, with no Evolution proposal. The record holds a draft pitch for the Swift forums, which is not a bug report.
