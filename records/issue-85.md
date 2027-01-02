@@ -133,7 +133,7 @@ New issue
 
 ```
 crashed: no
-requires: the flag reached the macro
+requires: -DFROM_TOOLSET
 ```
 
 ### Toolchain matrix
@@ -163,37 +163,32 @@ Read: swiftlang/swift-package-manager#10619 (closed on 8 October 2026: macros bu
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02 during the stress test: swiftlang/swift-package-manager#10206 (the same symptom, closed by #10207) had been missed, with #10222 and #9970 in the same family. #10207 fixes the case where host and destination differ; the one left is where they are the same. Section 3 could read that as a request to reopen #10206; a new issue was chosen because #10206 is about a WebAssembly destination.
+
+Verdict: no open duplicate found. File a new issue that names #10206.
+
 ### Minimal reproduction
 
-A package of two files and a toolset.
-
-Package.swift:
+A package of one empty source file, a manifest and a toolset, written by these lines in an empty directory:
 
 ```
+mkdir Sources
+touch Sources/main.swift
+cat > Package.swift <<'EOF'
 // swift-tools-version: 6.0
 import CompilerPluginSupport
 import PackageDescription
 
 let package = Package(name: "P", targets: [.macro(name: "M")])
-```
-
-Sources/M/main.swift:
-
-```
-#if F
-#error("the flag reached the macro")
-#endif
-```
-
-toolset.json:
-
-```
-{"schemaVersion": "1.0", "swiftCompiler": {"extraCLIOptions": ["-DF"]}}
+EOF
+echo '{"schemaVersion": "1.0", "swiftCompiler": {"extraCLIOptions": ["-DFROM_TOOLSET"]}}' > toolset.json
 ```
 
 ```sh
-swift build --toolset toolset.json
+swift build --verbose --toolset toolset.json | grep -e -DFROM_TOOLSET
 ```
+
+With `--build-system native` the same search finds nothing.
 
 ### Reproduces on
 
@@ -205,57 +200,77 @@ main-snapshot-2026-12-11
 - `issue-reduce` does not apply to a package; reduced by hand and in review to a fixed point: the library, its dependency and the `@main` type removed.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. Two rounds; in the second nothing could be removed.
 
+Stress test 2027-01-02: the library and the `#if` source gone (an empty file), `-DFROM_TOOLSET` for `-DF`. Independent review: reproduced from the draft alone on 6.4.4, 6.5.x and main; nothing left to remove.
+
 ### Upstream draft
 
-**Title:** swiftbuild: a toolset's Swift compiler options reach host macro targets
+**Title:** [SwiftBuild] `--toolset` compiler options reach macro targets when host and destination platform are the same
+
+Confirmed reproduction steps with the SwiftPM command line (`swift build`).
 
 ### Description
-With the default build system, the `swiftCompiler.extraCLIOptions` of a `--toolset` are also passed to macro targets, which are built for the host. With `--build-system native` they are not. A flag meant for the destination only (such as Embedded Swift) then breaks a host macro.
+
+With the default build system, a build for the host platform passes `swiftCompiler.extraCLIOptions` from a `--toolset` file to macro targets too. With `--build-system native` the macro does not get them. For example, with the main and 6.5.x snapshots, a toolset that turns on Embedded Swift (`-enable-experimental-feature Embedded`) makes even a macro target with an empty source file fail to link, while the native build system builds it. The steps below use a harmless define instead, because it shows in the verbose log where the option goes on every version tested.
+
+This is a case left over from #10206. Its fix, #10207, limits toolsets to the destination with `SWIFT_SDK_TOOLSETS[__destination_platform=YES]`. In the Swift Build source, `__destination_platform` is `YES` whenever a target's platform name equals the run destination's, so a macro also matches when host and destination are the same platform. When the platforms differ, the fix works: on the main snapshot, with `--triple x86_64-unknown-none-elf` and a C target that depends on the macro, the option does not reach the macro.
+
+This is about `--toolset` only. `-Xswiftc` reaches macros with both build systems and is discussed in #9390.
+
+This report was drafted by an AI agent, which also ran the commands below.
 
 ### Expected behavior
-The toolset options do not reach macro targets, as with `--build-system native`.
+
+The macro is compiled without the toolset's options, as with `--build-system native`. `swift build --help` describes `--toolset` as "a toolset JSON file to use when building for the target platform", and a macro is always a host tool.
+
+If toolsets are meant to apply to macros in a build for the host, this is a difference from the native build system that the help text could mention.
 
 ### Actual behavior
+
+The macro is compiled with the toolset's `-DFROM_TOOLSET`. Its compile command in the `--verbose` log, shortened:
+
 ```
-Sources/M/main.swift:2:8: error: the flag reached the macro
+builtin-SwiftDriver -- swiftc -module-name M ... -DSWIFT_PACKAGE -DDEBUG -DXcode -DFROM_TOOLSET ... -target x86_64-unknown-linux-gnu ...
 ```
 
 ### Steps to reproduce
-Package.swift:
 
-```
+In an empty directory:
+
+```sh
+mkdir Sources
+touch Sources/main.swift
+cat > Package.swift <<'EOF'
 // swift-tools-version: 6.0
 import CompilerPluginSupport
 import PackageDescription
 
 let package = Package(name: "P", targets: [.macro(name: "M")])
+EOF
+echo '{"schemaVersion": "1.0", "swiftCompiler": {"extraCLIOptions": ["-DFROM_TOOLSET"]}}' > toolset.json
+
+swift build --verbose --toolset toolset.json | grep -e -DFROM_TOOLSET
 ```
 
-Sources/M/main.swift:
-
-```
-#if F
-#error("the flag reached the macro")
-#endif
-```
-
-toolset.json:
-
-```
-{"schemaVersion": "1.0", "swiftCompiler": {"extraCLIOptions": ["-DF"]}}
-```
+The macro `M` is the only target, and `grep` finds its compile and link commands, which contain `-DFROM_TOOLSET`. With the native build system, `grep` finds nothing (what still appears is stderr output):
 
 ```sh
-swift build --toolset toolset.json
+swift build --verbose --build-system native --toolset toolset.json | grep -e -DFROM_TOOLSET
 ```
 
-`swift build --build-system native --toolset toolset.json` builds.
-
 ### Swift Package Manager version/commit hash
-The one in the main snapshot of 2026-12-11. Also in the 6.5.x snapshot of that day and in Swift 6.4.4.
+
+Swift Package Manager - Swift 6.5.0-dev (main snapshot of 2026-12-11). The same happens with the 6.5.x snapshot of 2026-12-11 and with Swift 6.4.4.
 
 ### Swift & OS version
-Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5), Ubuntu 24.04, x86_64. Related: #10619 (closed), #9390 (open), #10591.
+
+```
+Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
+Target: x86_64-unknown-linux-gnu
+Build config: +assertions
+Linux vm 6.18.44-fc-v5796 #1 SMP PREEMPT_DYNAMIC @0 x86_64 x86_64 x86_64 GNU/Linux
+```
+
+Ubuntu 24.04.
 
 ### Readiness
 
@@ -266,4 +281,6 @@ Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5), Ubuntu 24.0
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. Each agent got only the draft. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guide as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. It failed as first drafted (#10206 and #10207 missed, scope overstated, no statement that an agent drafted it). Repaired over three rounds; a fifth fresh agent passed it after one wording fix. The risk that remains: a maintainer may call it intended.

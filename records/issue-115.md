@@ -124,16 +124,18 @@ No result.
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, issues and pull requests, open and closed, during the stress test. #95740 and #95742 read: other faults. Verdict: no duplicate found. File a new issue.
+
 ### Minimal reproduction
 
 ```swift
 @propertyWrapper
-struct W { var wrappedValue: UnsafeMutablePointer<Int> }
-struct S { @W var p: UnsafeMutablePointer<Int> }
+struct W { var wrappedValue = 0; @unsafe init() {} }
+struct S { @W var p }
 ```
 
 ```sh
-swiftc -typecheck -strict-memory-safety -diagnostic-style llvm r.swift
+swiftc -strict-memory-safety -diagnostic-style llvm r.swift
 ```
 
 ### Reproduces on
@@ -146,47 +148,89 @@ main-snapshot-2026-12-11
 - `issue-reduce` (`--require "unsafe" --require "@W var p"`) reached a fixed point, but only by deleting the wrapper's declaration, which leaves other errors; that result is not adopted and the three lines stand.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. No ingredient could be removed; the one shorter program offered adds an `@unsafe` attribute in place of the pointer types, a trade.
 
+Stress test 2027-01-02: the unsafe pointer type and `-typecheck` removed, the migrator's effect added. Independent review: reproduced from the draft alone on 6.4.4, 6.5.x and main; nothing left to remove.
+
 ### Upstream draft
 
-**Title:** Strict memory safety: the fix-it for `unsafe` on a property wrapper attribute produces code that does not parse
+**Title:** Strict memory safety: fix-it on a property wrapper attribute inserts `unsafe` after the `@`, so the code no longer parses
 
 ### Description
-For a property with a wrapper over an unsafe pointer, the warning "expression uses unsafe constructs but is not marked with 'unsafe'" points at the wrapper attribute, and its fix-it inserts `unsafe ` after the `@`. The result is `@unsafe W var p`, which is not valid Swift.
+
+With strict memory safety on, a property whose wrapper is initialized through an unsafe initializer gets the warning "expression uses unsafe constructs but is not marked with 'unsafe'" on the wrapper attribute. The fix-it inserts `unsafe ` between the `@` and the wrapper's name, which turns `@W var p` into `@unsafe W var p`. That does not parse.
+
+`swift package migrate --to-feature StrictMemorySafety` applies this fix-it, so it leaves a package that built before with syntax errors.
 
 ### Reproduction
+
+`r.swift`:
+
 ```swift
 @propertyWrapper
-struct W { var wrappedValue: UnsafeMutablePointer<Int> }
-struct S { @W var p: UnsafeMutablePointer<Int> }
+struct W { var wrappedValue = 0; @unsafe init() {} }
+struct S { @W var p }
 ```
 
-```sh
-swiftc -typecheck -strict-memory-safety -diagnostic-style llvm r.swift
-```
-
-The output includes
-
-```
+```console
+$ swiftc -strict-memory-safety -diagnostic-style llvm r.swift
 r.swift:3:13: warning: expression uses unsafe constructs but is not marked with 'unsafe' [#StrictMemorySafety]
-struct S { @W var p: UnsafeMutablePointer<Int> }
+struct S { @W var p }
             ^
             unsafe 
+r.swift:3:13: note: reference to unsafe initializer 'init()'
+struct S { @W var p }
+            ^
 ```
 
+With the fix-it applied, line 3 is `struct S { @unsafe W var p }`:
+
+```console
+$ swiftc -parse r.swift
+r.swift:3:20: error: expected 'func' keyword in instance method declaration
+1 | @propertyWrapper
+2 | struct W { var wrappedValue = 0; @unsafe init() {} }
+3 | struct S { @unsafe W var p }
+  |                    `- error: expected 'func' keyword in instance method declaration
+4 | 
+
+r.swift:3:22: error: expected '(' in argument list of function declaration
+1 | @propertyWrapper
+2 | struct W { var wrappedValue = 0; @unsafe init() {} }
+3 | struct S { @unsafe W var p }
+  |                      `- error: expected '(' in argument list of function declaration
+4 | 
+
+r.swift:3:21: error: consecutive declarations on a line must be separated by ';'
+1 | @propertyWrapper
+2 | struct W { var wrappedValue = 0; @unsafe init() {} }
+3 | struct S { @unsafe W var p }
+  |                     `- error: consecutive declarations on a line must be separated by ';'
+4 | 
+```
+
+To see it through the migrator, make `r.swift` the only source of a library target in a package with tools version 6.2 and run `swift package migrate --to-feature StrictMemorySafety`. It reports "Applied 1 fix-it in 1 file" and writes the line above; `swift build` then fails.
+
 ### Expected behavior
-No fix-it that breaks the parse: a fix-it that parses, or none.
+
+The warning does not offer a fix-it that breaks the code: either the fix-it gives code that parses, or there is none at this location.
 
 ### Environment
+
 ```
 Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 Target: x86_64-unknown-linux-gnu
 Build config: +assertions
 ```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
+
+Ubuntu 24.04, main development snapshot of 2026-12-11. The compiler output and the migrator's edit are the same with the 6.5 development snapshot of 2026-12-11 (Swift 76453fdde1c598a) and with Swift 6.4.4.
 
 ### Additional information
-- Applying the fix-it gives `struct S { @unsafe W var p: UnsafeMutablePointer<Int> }`, and `swiftc -parse` says `expected 'func' keyword in instance method declaration`.
-- The same on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4.
+
+- The same fix-it appears without any `@unsafe` declaration, when the wrapped type is an unsafe pointer: `struct W { var wrappedValue: UnsafeMutablePointer<Int> }` with `@W var p: UnsafeMutablePointer<Int>`.
+- Marking the property (`@unsafe @W var p`) or the enclosing struct `@unsafe` does not remove the warning or the fix-it.
+- `test/Unsafe/always_unsafe_strict.swift` already expects this warning on a wrapper attribute (`UsesWrapper`), but does not check the fix-it.
+- From reading the source, not from debugging: `getFixItForUncoveredSite` in `lib/Sema/TypeCheckEffects.cpp` inserts at the start location of the expression. `-dump-ast` shows that the implicit `W()` call starts at 3:13, the wrapper's name in the attribute.
+
+An AI agent drafted this report and ran the commands shown in it.
 
 ### Readiness
 
@@ -197,4 +241,6 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. Each agent got only the draft. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guides as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. It failed as first drafted (output shown selectively, not minimal, parse errors under-reported). Repaired over three rounds; a fourth fresh agent passed it unchanged.

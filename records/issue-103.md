@@ -104,14 +104,13 @@ No result.
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, issues and pull requests, open and closed, during the stress test. #93453, #86202, #95793, #76007 and #30840 read: other faults. Verdict: no duplicate found. File a new issue.
+
 ### Minimal reproduction
 
 ```swift
-extension String.Index: Error {}
-struct Wrap<T> {}
-extension Wrap: Error where T: Error {}
-typealias Alias = String
-func f(_: Result<Int, Wrap<Alias.Index>>) {}
+extension Dictionary.Iterator: Sequence {}
+func f(_: LazySequence<[Int: Int].Iterator>) {}
 ```
 
 ```sh
@@ -129,72 +128,96 @@ main-snapshot-2026-12-11
 - `issue-reduce` on main-snapshot-2026-12-11 reached a fixed point on the one-file form, and review removed the members, the generic struct, the local and `-c`.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. Two rounds; in the second nothing could be removed.
 
+Stress test 2027-01-02: reduced to two lines (the helper struct, typealias and a generic argument gone). Independent review: reproduced from the draft alone on 6.5.x and main; nothing left to remove. 6.4.4 for Linux compiles it.
+
 ### Upstream draft
 
-**Title:** Remangling failed in debug info for a type with a retroactive conformance named through a typealias
+**Title:** "Remangling failed" in debug info for `[Int: Int].Iterator` with a retroactive conformance
 
 ### Description
-With `-g`, a type that names `String.Index` through `typealias Alias = String` inside `Wrap`, where `String.Index` conforms retroactively to `Error` and `Wrap` conditionally so, fails debug-info mangling verification: `Remangling failed`.
+With `-g`, a compiler with assertions aborts in the mangling verifier when a generic argument is a nested type with a retroactive conformance and the parent of that type is written with sugar (`[Int: Int].Iterator`).
+
+In the failing name, `Dictionary<Int, Int>.Iterator` is written out twice: once as the generic argument and once as the conforming type. The remangler replaces the second one with a substitution, so the two strings differ:
+
+```
+original     = $ss12LazySequenceVySD8IteratorVyS2i_GADyS2i_GST1ryHCg_GD
+remangled    = $ss12LazySequenceVySD8IteratorVyS2i_GAEST1ryHCg_GD
+```
 
 ### Reproduction
 ```swift
-extension String.Index: Error {}
-struct Wrap<T> {}
-extension Wrap: Error where T: Error {}
-typealias Alias = String
-func f(_: Result<Int, Wrap<Alias.Index>>) {}
+extension Dictionary.Iterator: Sequence {}
+func f(_: LazySequence<[Int: Int].Iterator>) {}
 ```
 
 ```sh
 swiftc -g r.swift
 ```
 
+Each of these changes makes it compile: writing `Dictionary<Int, Int>.Iterator` instead of `[Int: Int].Iterator`, or leaving out `-g`.
+
 ### Stack dump
-```
+```text
+Abort: function verify at Mangler.cpp:190
 Remangling failed:
-original     = $ss6ResultOySi1r4WrapVySS5IndexVGAEyAGGs5ErrorHPAGsAjCyHC_HCg_GD
-remangled    = $ss6ResultOySi1r4WrapVySS5IndexVGAHs5ErrorHPAGsAiCyHC_HCg_GD
+original     = $ss12LazySequenceVySD8IteratorVyS2i_GADyS2i_GST1ryHCg_GD
+remangled    = $ss12LazySequenceVySD8IteratorVyS2i_GAEST1ryHCg_GD
 Please submit a bug report (https://swift.org/contributing/#reporting-bugs) and include the crash backtrace.
 Stack dump:
+0.	Program arguments: <toolchain>/usr/bin/swift-frontend -frontend -c -primary-file r.swift -target x86_64-unknown-linux-gnu -disable-objc-interop -no-color-diagnostics -Xcc -fno-color-diagnostics -g -debug-info-format=dwarf -dwarf-version=5 -empty-abi-descriptor -enable-anonymous-context-mangled-names -file-compilation-dir <dir> -no-auto-bridging-header-chaining -module-name r -in-process-plugin-server-path <toolchain>/usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path <toolchain>/usr/lib/swift/host/plugins -plugin-path <toolchain>/usr/local/lib/swift/host/plugins -o <tmp>/r-2.o
 1.	Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 2.	Compiling with effective version 5.10
 3.	While evaluating request IRGenRequest(IR Generation for file "r.swift")
-4.	While emitting IR SIL function "@$s1r1fyys6ResultOySiAA4WrapVySS5IndexVGAIs5ErrorHPAHsAjAyHC_HCg_GF".
- for 'f(_:)' (at r.swift:5:1)
-5.	While mangling type for debugger type 'Result<Int, Wrap<Alias.Index>>'
+4.	While emitting IR SIL function "@$s1r1fyys12LazySequenceVySD8IteratorVyS2i_GAGSTAAyHCg_GF".
+ for 'f(_:)' (at r.swift:2:1)
+5.	While mangling type for debugger type 'LazySequence<Dictionary<Int, Int>.Iterator>'
 6.	Abort: function verify at Mangler.cpp:190
 | 	Remangling failed:
-| 	original     = $ss6ResultOySi1r4WrapVySS5IndexVGAEyAGGs5ErrorHPAGsAjCyHC_HCg_GD
-| 	remangled    = $ss6ResultOySi1r4WrapVySS5IndexVGAHs5ErrorHPAGsAiCyHC_HCg_GD
- #0 0x000055b3e695cbfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
- #1 0x000055b3e6959ae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
- #2 0x000055b3e695d9ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
- #3 0x00007f23c5445330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
- #4 0x00007f23c549e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
- #5 0x00007f23c549e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
- #6 0x00007f23c549e8fc pthread_kill ./nptl/pthread_kill.c:89:10
- #7 0x00007f23c544527e raise ./signal/../sysdeps/posix/raise.c:27:6
- #8 0x00007f23c54288ff abort ./stdlib/abort.c:81:7
- #9 0x000055b3e0342bd2 (<toolchain>/usr/bin/swift-frontend+0x3293bd2)
-#10 0x000055b3e0342cbc (<toolchain>/usr/bin/swift-frontend+0x3293cbc)
-#11 0x000055b3e03591cb swift::Mangle::Mangler::verify(llvm::StringRef, swift::Mangle::ManglingFlavor) (<toolchain>/usr/bin/swift-frontend+0x32aa1cb)
-#12 0x000055b3e0358da7 swift::Mangle::Mangler::finalize[abi:cxx11]() (<toolchain>/usr/bin/swift-frontend+0x32a9da7)
-#13 0x000055b3dfd8ac05 swift::Mangle::ASTMangler::mangleTypeForDebugger[abi:cxx11](swift::Type, swift::GenericSignature) (<toolchain>/usr/bin/swift-frontend+0x2cdbc05)
-#14 0x000055b3de811570 (anonymous namespace)::IRGenDebugInfoImpl::getMangledName(swift::irgen::DebugTypeInfo) IRGenDebugInfo.cpp:0:0
-#15 0x000055b3de80d69f (anonymous namespace)::IRGenDebugInfoImpl::getOrCreateType(swift::irgen::DebugTypeInfo, llvm::DIScope*) IRGenDebugInfo.cpp:0:0
-#16 0x000055b3de806b1c (anonymous namespace)::IRGenDebugInfoImpl::emitVariableDeclaration(swift::irgen::IRBuilder&, llvm::ArrayRef<llvm::Value*>, swift::irgen::DebugTypeInfo, swift::SILDebugVariable, bool, swift::irgen::ArtificialKind, swift::irgen::AddrDbgInstrKind) IRGenDebugInfo.cpp:0:0
-#17 0x000055b3de806903 swift::irgen::IRGenDebugInfo::emitVariableDeclaration(swift::irgen::IRBuilder&, llvm::ArrayRef<llvm::Value*>, swift::irgen::DebugTypeInfo, swift::SILDebugVariable, bool, swift::irgen::ArtificialKind, swift::irgen::AddrDbgInstrKind) (<toolchain>/usr/bin/swift-frontend+0x1757903)
-#18 0x000055b3de85674f (anonymous namespace)::IRGenSILFunction::visitDebugValueInst(swift::DebugValueInst*) IRGenSIL.cpp:0:0
-#19 0x000055b3de82fa4d (anonymous namespace)::IRGenSILFunction::emitSILFunction() IRGenSIL.cpp:0:0
-#20 0x000055b3de82be13 swift::irgen::IRGenModule::emitSILFunction(swift::SILFunction*) (<toolchain>/usr/bin/swift-frontend+0x177ce13)
-#21 0x000055b3de6a0bd8 swift::irgen::IRGenerator::emitGlobalTopLevel(std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char>>>> const&) (<toolchain>/usr/bin/swift-frontend+0x15f1bd8)
-#22 0x000055b3de4ed683 swift::IRGenRequest::evaluate(swift::Evaluator&, swift::IRGenDescriptor) const (<toolchain>/usr/bin/swift-frontend+0x143e683)
-#23 0x000055b3de561dba swift::GeneratedModule swift::SimpleRequest<swift::IRGenRequest, swift::GeneratedModule (swift::IRGenDescriptor), (swift::RequestFlags)17>::callDerived<0ul>(swift::Evaluator&, std::integer_sequence<unsigned long, 0ul>) const crtstuff.c:0:0
-#24 0x000055b3de561c89 swift::SimpleRequest<swift::IRGenRequest, swift::GeneratedModule (swift::IRGenDescriptor), (swift::RequestFlags)17>::evaluateRequest(swift::IRGenRequest const&, swift::Evaluator&) crtstuff.c:0:0
+| 	original     = $ss12LazySequenceVySD8IteratorVyS2i_GADyS2i_GST1ryHCg_GD
+| 	remangled    = $ss12LazySequenceVySD8IteratorVyS2i_GAEST1ryHCg_GD
+ #0 0x000056258b96fbfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
+ #1 0x000056258b96cae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
+ #2 0x000056258b9709ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
+ #3 0x00007f03fa645330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
+ #4 0x00007f03fa69e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
+ #5 0x00007f03fa69e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
+ #6 0x00007f03fa69e8fc pthread_kill ./nptl/pthread_kill.c:89:10
+ #7 0x00007f03fa64527e raise ./signal/../sysdeps/posix/raise.c:27:6
+ #8 0x00007f03fa6288ff abort ./stdlib/abort.c:81:7
+ #9 0x0000562585355bd2 (<toolchain>/usr/bin/swift-frontend+0x3293bd2)
+#10 0x0000562585355cbc (<toolchain>/usr/bin/swift-frontend+0x3293cbc)
+#11 0x000056258536c1cb swift::Mangle::Mangler::verify(llvm::StringRef, swift::Mangle::ManglingFlavor) (<toolchain>/usr/bin/swift-frontend+0x32aa1cb)
+#12 0x000056258536bda7 swift::Mangle::Mangler::finalize[abi:cxx11]() (<toolchain>/usr/bin/swift-frontend+0x32a9da7)
+#13 0x0000562584d9dc05 swift::Mangle::ASTMangler::mangleTypeForDebugger[abi:cxx11](swift::Type, swift::GenericSignature) (<toolchain>/usr/bin/swift-frontend+0x2cdbc05)
+#14 0x0000562583824570 (anonymous namespace)::IRGenDebugInfoImpl::getMangledName(swift::irgen::DebugTypeInfo) IRGenDebugInfo.cpp:0:0
+#15 0x000056258382069f (anonymous namespace)::IRGenDebugInfoImpl::getOrCreateType(swift::irgen::DebugTypeInfo, llvm::DIScope*) IRGenDebugInfo.cpp:0:0
+#16 0x0000562583819b1c (anonymous namespace)::IRGenDebugInfoImpl::emitVariableDeclaration(swift::irgen::IRBuilder&, llvm::ArrayRef<llvm::Value*>, swift::irgen::DebugTypeInfo, swift::SILDebugVariable, bool, swift::irgen::ArtificialKind, swift::irgen::AddrDbgInstrKind) IRGenDebugInfo.cpp:0:0
+#17 0x0000562583819903 swift::irgen::IRGenDebugInfo::emitVariableDeclaration(swift::irgen::IRBuilder&, llvm::ArrayRef<llvm::Value*>, swift::irgen::DebugTypeInfo, swift::SILDebugVariable, bool, swift::irgen::ArtificialKind, swift::irgen::AddrDbgInstrKind) (<toolchain>/usr/bin/swift-frontend+0x1757903)
+#18 0x000056258386974f (anonymous namespace)::IRGenSILFunction::visitDebugValueInst(swift::DebugValueInst*) IRGenSIL.cpp:0:0
+#19 0x0000562583842a4d (anonymous namespace)::IRGenSILFunction::emitSILFunction() IRGenSIL.cpp:0:0
+#20 0x000056258383ee13 swift::irgen::IRGenModule::emitSILFunction(swift::SILFunction*) (<toolchain>/usr/bin/swift-frontend+0x177ce13)
+#21 0x00005625836b3bd8 swift::irgen::IRGenerator::emitGlobalTopLevel(std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char>>>> const&) (<toolchain>/usr/bin/swift-frontend+0x15f1bd8)
+#22 0x0000562583500683 swift::IRGenRequest::evaluate(swift::Evaluator&, swift::IRGenDescriptor) const (<toolchain>/usr/bin/swift-frontend+0x143e683)
+#23 0x0000562583574dba swift::GeneratedModule swift::SimpleRequest<swift::IRGenRequest, swift::GeneratedModule (swift::IRGenDescriptor), (swift::RequestFlags)17>::callDerived<0ul>(swift::Evaluator&, std::integer_sequence<unsigned long, 0ul>) const crtstuff.c:0:0
+#24 0x0000562583574c89 swift::SimpleRequest<swift::IRGenRequest, swift::GeneratedModule (swift::IRGenDescriptor), (swift::RequestFlags)17>::evaluateRequest(swift::IRGenRequest const&, swift::Evaluator&) crtstuff.c:0:0
+#25 0x0000562582b6d87d swift::IRGenRequest::OutputType swift::Evaluator::getResultUncached<swift::IRGenRequest, swift::IRGenRequest::OutputType swift::evaluateOrFatal<swift::IRGenRequest>(swift::Evaluator&, swift::IRGenRequest)::'lambda'()>(swift::IRGenRequest const&, swift::IRGenRequest::OutputType swift::evaluateOrFatal<swift::IRGenRequest>(swift::Evaluator&, swift::IRGenRequest)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
+#26 0x0000562582b6d3eb swift::IRGenRequest::OutputType swift::Evaluator::getResultUncached<swift::IRGenRequest, swift::IRGenRequest::OutputType swift::evaluateOrFatal<swift::IRGenRequest>(swift::Evaluator&, swift::IRGenRequest)::'lambda'()>(swift::IRGenRequest const&, swift::IRGenRequest::OutputType swift::evaluateOrFatal<swift::IRGenRequest>(swift::Evaluator&, swift::IRGenRequest)::'lambda'()) crtstuff.c:0:0
+#27 0x0000562583504123 swift::performIRGeneration(swift::FileUnit*, swift::IRGenOptions const&, swift::TBDGenOptions const&, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>>, llvm::StringRef, swift::PrimarySpecificPaths const&, std::shared_ptr<llvm::cas::ObjectStore>, llvm::StringRef, llvm::GlobalVariable**, swift::cas::SwiftCASOutputBackend*, std::optional<llvm::cas::ObjectRef>) (<toolchain>/usr/bin/swift-frontend+0x1442123)
+#28 0x0000562582f1e95e generateIR(swift::IRGenOptions const&, swift::TBDGenOptions const&, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>>, swift::PrimarySpecificPaths const&, std::shared_ptr<llvm::cas::ObjectStore>, swift::cas::SwiftCASOutputBackend*, llvm::StringRef, llvm::PointerUnion<swift::ModuleDecl*, swift::SourceFile*>, llvm::GlobalVariable*&, llvm::ArrayRef<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char>>>, llvm::ArrayRef<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char>>>, std::optional<llvm::cas::ObjectRef>) FrontendTool.cpp:0:0
+#29 0x0000562582f14ee8 performCompileStepsPostSILGen(swift::CompilerInstance&, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>>, llvm::PointerUnion<swift::ModuleDecl*, swift::SourceFile*>, swift::PrimarySpecificPaths const&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>, llvm::ArrayRef<swift::PrimarySpecificPaths>) FrontendTool.cpp:0:0
+#30 0x0000562582f1291f swift::performCompileStepsPostSema(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) (<toolchain>/usr/bin/swift-frontend+0xe5091f)
+#31 0x0000562582f319b1 withSemanticAnalysis(swift::CompilerInstance&, swift::FrontendObserver*, llvm::function_ref<bool (swift::CompilerInstance&)>, bool) FrontendTool.cpp:0:0
+#32 0x0000562582f1ae1d performCompile(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) FrontendTool.cpp:0:0
+#33 0x0000562582f15fab swift::performFrontend(llvm::ArrayRef<char const*>, char const*, void*, swift::FrontendObserver*) (<toolchain>/usr/bin/swift-frontend+0xe53fab)
+#34 0x0000562582b436bb swift::mainEntry(int, char const**) (<toolchain>/usr/bin/swift-frontend+0xa816bb)
+#35 0x00007f03fa62a1ca __libc_start_call_main ./csu/../sysdeps/nptl/libc_start_call_main.h:74:3
+#36 0x00007f03fa62a28b call_init ./csu/../csu/libc-start.c:128:20
+#37 0x00007f03fa62a28b __libc_start_main ./csu/../csu/libc-start.c:347:5
+#38 0x0000562582b42745 _start (<toolchain>/usr/bin/swift-frontend+0xa80745)
 ```
 
 ### Expected behavior
-The file compiles.
+The file compiles with `-g`, as it does without it.
 
 ### Environment
 ```
@@ -202,12 +225,15 @@ Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 Target: x86_64-unknown-linux-gnu
 Build config: +assertions
 ```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
+Ubuntu 24.04, x86_64, main development snapshot of 2026-12-11.
 
 ### Additional information
-- The stack dump is abridged: it stops after frame #24, the program arguments are left out and paths are shortened.
-- Also on the 6.5.x snapshot of 2026-12-11. Swift 6.4.4 (no assertions) does not check and compiles; the Windows 6.4.4 compiler has assertions and aborts.
-- Writing `String.Index` instead of `Alias.Index` compiles.
+- The 6.5 development snapshot of 2026-12-11 (Swift 76453fdde1c598a, +assertions) fails in the same way.
+- The 6.4.4 release for Linux compiles the file and puts the name shown as `original` above in the debug info.
+- It also fails when the parent is a typealias: `typealias Alias = Dictionary<Int, Int>` and `LazySequence<Alias.Iterator>`.
+- Possibly related: #93453 fixed another debug info crash with sugar and retroactive conformances; the snapshot above contains that fix. #86202, with the open fix #95793, is a different assertion, for a nested protocol whose parent is written with sugar.
+- In the stack dump, local paths were replaced by `<toolchain>`, `<dir>` and `<tmp>`, and the register and image listing after the last frame was left out.
+- This report was drafted by an AI agent, which also ran the commands above.
 
 ### Readiness
 
@@ -218,4 +244,6 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. Each agent got only the draft. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guides as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. It failed as first drafted (not minimal, unverifiable Windows claim, abridged dump). Repaired over two rounds; a third fresh agent passed it unchanged.

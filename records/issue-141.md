@@ -106,44 +106,16 @@ No result.
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, issues and pull requests, open and closed, during the stress test. #77540 and #65673 read: neither covers it. Verdict: no duplicate found. File a new issue.
+
 ### Minimal reproduction
 
 ```swift
-func f(_ t: (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, ()))))))))))))))))))))))))))))))) {
-  _ = t.1
-  _ = t.1.1
-  _ = t.1.1.1
-  _ = t.1.1.1.1
-  _ = t.1.1.1.1.1
-  _ = t.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-}
+func f(t: (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, Int))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) { _ = t }
 ```
 
 ```sh
-swiftc -swift-version 6 -c r.swift
+swiftc -swift-version 6 r.swift
 ```
 
 ### Reproduces on
@@ -156,54 +128,31 @@ main-snapshot-2026-12-11
 - `issue-reduce` does not apply: it judges output, not time. Reduced by hand to a fixed point: the struct, its properties, the `Sendable` typealias and the `.0` of each read removed. The depth is a size parameter.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. Two rounds; in the second no ingredient could be removed.
 
+Stress test 2027-01-02: reduced to one use of a tuple of depth 60; `-c` removed. Independent review: reproduced from the draft alone on 6.4.4, 6.5.x and main; nothing left to remove. Depth is a size parameter.
+
 ### Upstream draft
 
-**Title:** Swift 6 mode: compile time grows very fast with repeated reads into a deeply nested tuple
+**Title:** Swift 6 mode: SendNonSendable takes seconds on a single use of a deeply nested Sendable tuple
 
 ### Description
-A function that reads each nested level of a nested tuple `(Int, (Int, (Int, … ())))` of depth 30 takes about 6 seconds to compile in Swift 6 mode and about 0.1 seconds in Swift 5 mode.
+Compiling a one-line function that uses a parameter of a nested tuple type `(Int, (Int, (Int, …)))` of depth 60 takes more than 3 seconds in Swift 6 mode and less than 0.3 seconds in Swift 5 mode. Nearly all of that time is in the `SendNonSendable` pass. Doubling the depth from 40 to 80 makes the compile about 12 times slower. A flat tuple with the same 61 elements is not affected.
+
+The nesting here is deeper than in ordinary code, to make the cost easy to see. The same cost shows at small depth when there are more uses; see "Additional information".
 
 ### Reproduction
 ```swift
-func f(_ t: (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, ()))))))))))))))))))))))))))))))) {
-  _ = t.1
-  _ = t.1.1
-  _ = t.1.1.1
-  _ = t.1.1.1.1
-  _ = t.1.1.1.1.1
-  _ = t.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  _ = t.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-}
+func f(t: (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, (Int, Int))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) { _ = t }
 ```
 
 ```sh
-swiftc -swift-version 6 -c r.swift
+swiftc -swift-version 6 r.swift   # more than 3 s
+swiftc -swift-version 5 r.swift   # less than 0.3 s
 ```
 
+`-Xllvm -sil-print-pass-time` in Swift 6 mode reports 3428 ms for `send-non-sendable`; the next slowest pass takes 66 ms. With `-Xllvm -sil-disable-pass=send-non-sendable` the whole compile takes about 0.2 s.
+
 ### Expected behavior
-Compile time close to that of Swift 5 mode.
+Compile time in Swift 6 mode close to that in Swift 5 mode.
 
 ### Environment
 ```
@@ -211,12 +160,34 @@ Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 Target: x86_64-unknown-linux-gnu
 Build config: +assertions
 ```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
+This is the main development snapshot of 2026-12-11, on Ubuntu 24.04, x86_64. The 6.5 development snapshot of 2026-12-11 and the Swift 6.4.4 release behave the same.
 
 ### Additional information
-- Wall time on 4 x86_64 cores, depth 30: about 6 s on this snapshot, on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4; 0.1 s with `-swift-version 5`.
-- Depth 20: about 1 s. Depth 40: about 27 s.
-- Swift 5 mode is as slow with `-strict-concurrency=complete`; `-typecheck` and `-emit-silgen` are fast. This points to the region isolation pass (inferred, not profiled).
+Wall time in seconds by nesting depth, the slower of two runs:
+
+| Toolchain | Mode | 20 | 40 | 60 | 80 |
+|---|---|---|---|---|---|
+| main snapshot | 6 | 0.22 | 0.94 | 3.7 | 10.9 |
+| main snapshot | 5 | 0.11 | 0.15 | 0.21 | 0.37 |
+| 6.5 snapshot | 6 | 0.20 | 1.05 | 3.8 | 11.6 |
+| 6.4.4 release | 6 | 0.21 | 1.02 | 4.1 | 12.1 |
+
+- Swift 5 mode with `-strict-concurrency=complete` is as slow as Swift 6 mode. `-typecheck` and `-emit-silgen` are fast in Swift 6 mode.
+- At depth 8, a function with 100 statements `_ = t.0 + t.1.1.0` takes about 0.6 s in Swift 6 mode and about 0.2 s in Swift 5 mode.
+
+Where the time goes: in a debugger, the samples were in `swift::lookupConformance` for the tuple type, reached through `RegionAnalysisValueMap::getUnderlyingTrackedValue`, `SILIsolationInfo::isSendable` and `TypeBase::isSendableType`. Breakpoint counts for the whole compile in Swift 6 mode:
+
+| Depth | `SILIsolationInfo::isSendable` | `getBuiltinTupleTypeConformance` |
+|---|---|---|
+| 10 | 236 | 5,118 |
+| 20 | 666 | 60,093 |
+| 40 | 2,126 | 795,293 |
+
+In Swift 5 mode, the second count at depth 40 is 34,330.
+
+A likely cause, inferred from these counts and from reading the source: the number of `isSendable` queries grows with the square of the depth, and the number of tuple conformance lookups per query also grows roughly with the square (about 90 at depth 20, 374 at depth 40). The nested tuples are looked up again each time, because `LookupConformanceRequest` is marked `Uncached`. #65673 addressed a similar repeated lookup for `Copyable` on tuples in the constraint solver.
+
+An AI agent drafted this report and ran the measurements in it.
 
 ### Readiness
 
@@ -227,4 +198,6 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. Each agent got only the draft. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guides as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. It failed as first drafted (the title blamed repeated reads, which are not needed; not minimal; the cause was a guess). Repaired: one line, the SendNonSendable pass measured; a second fresh agent re-measured the timings and passed it.

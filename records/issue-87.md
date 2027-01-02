@@ -130,6 +130,8 @@ Read by title: swiftlang/swift#94346 (closed; a null MainActor type), another fa
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, issues and pull requests, open and closed, during the stress test. #94346 (closed by #94525) and #89492 read: other faults. Verdict: no duplicate found. File a new issue.
+
 ### Minimal reproduction
 
 ```swift
@@ -137,7 +139,7 @@ await 0
 ```
 
 ```sh
-swiftc -target armv7em-none-none-eabi -enable-experimental-feature Embedded -wmo r.swift
+swiftc -target riscv32-none-none-eabi -enable-experimental-feature Embedded -wmo r.swift
 ```
 
 ### Reproduces on
@@ -151,73 +153,94 @@ main-snapshot-2026-12-11
 - `-c` removed in review; `-target`, the Embedded feature and `-wmo` are each needed.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. Two rounds; in the second nothing could be removed.
 
+Stress test 2027-01-02: the target changed to riscv32; two further fresh agents reproduced it on the 6.4.4, 6.5.x and main toolchains.
+
 ### Upstream draft
 
-**Title:** Embedded: top-level await for a target without _Concurrency crashes SILGen after the missing-module error
+**Title:** Embedded: top-level `await` crashes SILGen when the target has no `_Concurrency` module
 
 ### Description
-For a bare-metal target with no Embedded `_Concurrency` module, a top-level `await` reports the missing module and then crashes the compiler in SILGen.
+
+In Embedded Swift, a top-level `await` crashes the compiler when the toolchain has no `_Concurrency` module for the target. The compiler first reports the missing module, without a source location, and then SILGen runs anyway: `SILGenFunction::emitAsyncMainThreadStart` asserts because it cannot find `_swiftJobRun`, which is declared in that module.
+
+Only the top-level form crashes. For the same target, `func f() async {}` is rejected with `error: '_Concurrency' module not imported, required for async`. With `-typecheck`, the file below is accepted with two warnings and no error.
 
 ### Reproduction
+
+`r.swift`:
+
 ```swift
 await 0
 ```
 
 ```sh
-swiftc -target armv7em-none-none-eabi -enable-experimental-feature Embedded -wmo r.swift
+swiftc -target riscv32-none-none-eabi -enable-experimental-feature Embedded -wmo r.swift
 ```
 
 ### Stack dump
-```
-<unknown>:0: error: could not find module '_Concurrency' for target 'armv7em-none-none-eabi'; found: x86_64-unknown-linux-gnu, at: <toolchain>/usr/lib/swift/embedded/_Concurrency.swiftmodule/armv7em-none-none-eabi
+
+```text
+<unknown>:0: error: could not find module '_Concurrency' for target 'riscv32-none-none-eabi'; found: x86_64-unknown-linux-gnu, at: <toolchain>/usr/lib/swift/embedded/_Concurrency.swiftmodule/riscv32-none-none-eabi
 swift-frontend: swift/lib/SILGen/SILGenFunction.cpp:1650: void swift::Lowering::SILGenFunction::emitAsyncMainThreadStart(SILDeclRef): Assertion `swiftJobRunFuncDecl && "Failed to find swift_job_run function decl"' failed.
 Please submit a bug report (https://swift.org/contributing/#reporting-bugs) and include the crash backtrace.
 Stack dump:
+0.	Program arguments: <toolchain>/usr/bin/swift-frontend -frontend -c r.swift -target riscv32-none-none-eabi -disable-objc-interop -no-color-diagnostics -Xcc -fno-color-diagnostics -enable-experimental-feature Embedded -empty-abi-descriptor -no-auto-bridging-header-chaining -module-name r -in-process-plugin-server-path <toolchain>/usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path <toolchain>/usr/lib/swift/host/plugins -plugin-path <toolchain>/usr/local/lib/swift/host/plugins -o /tmp/TemporaryDirectory.LUyO1A/r-1.o
 1.	Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 2.	Compiling with effective version 5.10
 3.	While evaluating request ASTLoweringRequest(Lowering AST to SIL for module r)
- #0 0x000055ca1156fbfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
- #1 0x000055ca1156cae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
- #2 0x000055ca115709ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
- #3 0x00007ff783845330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
- #4 0x00007ff78389e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
- #5 0x00007ff78389e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
- #6 0x00007ff78389e8fc pthread_kill ./nptl/pthread_kill.c:89:10
- #7 0x00007ff78384527e raise ./signal/../sysdeps/posix/raise.c:27:6
- #8 0x00007ff7838288ff abort ./stdlib/abort.c:81:7
- #9 0x00007ff78382881b _nl_load_domain ./intl/loadmsgcat.c:1177:9
-#10 0x00007ff78383b517 (/lib/x86_64-linux-gnu/libc.so.6+0x3b517)
-#11 0x000055ca0994d368 swift::Lowering::SILGenFunction::emitAsyncMainThreadStart(swift::SILDeclRef) crtstuff.c:0:0
-#12 0x000055ca099e6c9c swift::Lowering::SILGenModule::emitEntryPoint(swift::SourceFile*, swift::SILFunction*) crtstuff.c:0:0
-#13 0x000055ca099e936e swift::Lowering::SILGenModule::emitEntryPoint(swift::SourceFile*) crtstuff.c:0:0
-#14 0x000055ca098af386 swift::Lowering::SILGenModule::emitSourceFile(swift::SourceFile*) crtstuff.c:0:0
-#15 0x000055ca098afae4 swift::ASTLoweringRequest::evaluate(swift::Evaluator&, swift::ASTLoweringDescriptor) const (<toolchain>/usr/bin/swift-frontend+0x1bedae4)
-#16 0x000055ca099d6997 swift::SimpleRequest<swift::ASTLoweringRequest, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>> (swift::ASTLoweringDescriptor), (swift::RequestFlags)17>::evaluateRequest(swift::ASTLoweringRequest const&, swift::Evaluator&) crtstuff.c:0:0
-#17 0x000055ca098b508d swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
-#18 0x000055ca098b4e0c swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()) crtstuff.c:0:0
-#19 0x000055ca098b0268 swift::performASTLowering(swift::ModuleDecl*, swift::Lowering::TypeConverter&, swift::SILOptions const&, swift::IRGenOptions const*) (<toolchain>/usr/bin/swift-frontend+0x1bee268)
-#20 0x000055ca08b12b1f swift::performCompileStepsPostSema(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) (<toolchain>/usr/bin/swift-frontend+0xe50b1f)
-#21 0x000055ca08b319b1 withSemanticAnalysis(swift::CompilerInstance&, swift::FrontendObserver*, llvm::function_ref<bool (swift::CompilerInstance&)>, bool) FrontendTool.cpp:0:0
-#22 0x000055ca08b1ae1d performCompile(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) FrontendTool.cpp:0:0
-#23 0x000055ca08b15fab swift::performFrontend(llvm::ArrayRef<char const*>, char const*, void*, swift::FrontendObserver*) (<toolchain>/usr/bin/swift-frontend+0xe53fab)
-#24 0x000055ca087436bb swift::mainEntry(int, char const**) (<toolchain>/usr/bin/swift-frontend+0xa816bb)
+ #0 0x0000556511d9bbfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
+ #1 0x0000556511d98ae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
+ #2 0x0000556511d9c9ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
+ #3 0x00007f7c88645330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
+ #4 0x00007f7c8869e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
+ #5 0x00007f7c8869e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
+ #6 0x00007f7c8869e8fc pthread_kill ./nptl/pthread_kill.c:89:10
+ #7 0x00007f7c8864527e raise ./signal/../sysdeps/posix/raise.c:27:6
+ #8 0x00007f7c886288ff abort ./stdlib/abort.c:81:7
+ #9 0x00007f7c8862881b _nl_load_domain ./intl/loadmsgcat.c:1177:9
+#10 0x00007f7c8863b517 (/lib/x86_64-linux-gnu/libc.so.6+0x3b517)
+#11 0x000055650a179368 swift::Lowering::SILGenFunction::emitAsyncMainThreadStart(swift::SILDeclRef) crtstuff.c:0:0
+#12 0x000055650a212c9c swift::Lowering::SILGenModule::emitEntryPoint(swift::SourceFile*, swift::SILFunction*) crtstuff.c:0:0
+#13 0x000055650a21536e swift::Lowering::SILGenModule::emitEntryPoint(swift::SourceFile*) crtstuff.c:0:0
+#14 0x000055650a0db386 swift::Lowering::SILGenModule::emitSourceFile(swift::SourceFile*) crtstuff.c:0:0
+#15 0x000055650a0dbae4 swift::ASTLoweringRequest::evaluate(swift::Evaluator&, swift::ASTLoweringDescriptor) const (<toolchain>/usr/bin/swift-frontend+0x1bedae4)
+#16 0x000055650a202997 swift::SimpleRequest<swift::ASTLoweringRequest, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>> (swift::ASTLoweringDescriptor), (swift::RequestFlags)17>::evaluateRequest(swift::ASTLoweringRequest const&, swift::Evaluator&) crtstuff.c:0:0
+#17 0x000055650a0e108d swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
+#18 0x000055650a0e0e0c swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()) crtstuff.c:0:0
+#19 0x000055650a0dc268 swift::performASTLowering(swift::ModuleDecl*, swift::Lowering::TypeConverter&, swift::SILOptions const&, swift::IRGenOptions const*) (<toolchain>/usr/bin/swift-frontend+0x1bee268)
+#20 0x000055650933eb1f swift::performCompileStepsPostSema(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) (<toolchain>/usr/bin/swift-frontend+0xe50b1f)
+#21 0x000055650935d9b1 withSemanticAnalysis(swift::CompilerInstance&, swift::FrontendObserver*, llvm::function_ref<bool (swift::CompilerInstance&)>, bool) FrontendTool.cpp:0:0
+#22 0x0000556509346e1d performCompile(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) FrontendTool.cpp:0:0
+#23 0x0000556509341fab swift::performFrontend(llvm::ArrayRef<char const*>, char const*, void*, swift::FrontendObserver*) (<toolchain>/usr/bin/swift-frontend+0xe53fab)
+#24 0x0000556508f6f6bb swift::mainEntry(int, char const**) (<toolchain>/usr/bin/swift-frontend+0xa816bb)
+#25 0x00007f7c8862a1ca __libc_start_call_main ./csu/../sysdeps/nptl/libc_start_call_main.h:74:3
+#26 0x00007f7c8862a28b call_init ./csu/../csu/libc-start.c:128:20
+#27 0x00007f7c8862a28b __libc_start_main ./csu/../csu/libc-start.c:347:5
+#28 0x0000556508f6e745 _start (<toolchain>/usr/bin/swift-frontend+0xa80745)
 ```
 
 ### Expected behavior
-The missing-module error alone.
+
+An error without a crash, for example the one that an `async` function already gets: `'_Concurrency' module not imported, required for async`.
 
 ### Environment
-```
+
+```text
 Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 Target: x86_64-unknown-linux-gnu
 Build config: +assertions
 ```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
+
+This is swift-DEVELOPMENT-SNAPSHOT-2026-12-11-a on Ubuntu 24.04, x86_64. The deployment target is `riscv32-none-none-eabi`.
 
 ### Additional information
-- The stack dump is abridged: it stops after frame #24, the program arguments are left out and paths are shortened.
-- The same assertion on the 6.5.x snapshot of 2026-12-11. Swift 6.4.4 asserts elsewhere (`computeStorage`, Decl.cpp).
-- #94346 (a null MainActor type) is a different, closed report.
+
+- swift-6.5.x-DEVELOPMENT-SNAPSHOT-2026-12-11-a fails the same assertion. Swift 6.4.4 reports the same missing module and then also crashes under `emitAsyncMainThreadStart`, with `Assertion failed: (decl), function computeStorage at Decl.cpp:5023`.
+- On Linux the same crash occurs for `armv7em-none-none-eabi`, `aarch64-none-none-elf`, `x86_64-unknown-none-elf` and `wasm32-unknown-none-wasm`. The Linux toolchain has an Embedded `_Concurrency` only for `x86_64-unknown-linux-gnu`. I did not run this on macOS, where the toolchain has the module for more targets; going by the filter in `stdlib/public/Concurrency/CMakeLists.txt`, riscv32 is not one of them.
+- This is not the cause fixed for #94346, where `MainActor` was not declared; here the whole module is absent. The fix for that issue, #94525, was merged on 2026-12-15, after the newest published snapshot (2026-12-11), so I have not run a compiler that contains it. In the source of `main` at 6228f6664b2322eb531f7f50b416650618600585, `emitAsyncMainThreadStart` still asserts on the result of `getSwiftJobRun()`, which is null when the module is not loaded.
+- #89492 was the same missing diagnostic for an `async` function, and is fixed.
+- The stack dump is complete; only the toolchain's path is replaced by `<toolchain>`, and the backtracer's own output after it (the crashed thread, registers and images) is left out, as are the two warnings before it.
+- An AI agent drafted this report and ran the commands in it.
 
 ### Readiness
 
@@ -228,4 +251,6 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. Each agent got only the draft. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guides as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. It failed as first drafted (abridged stack dump, a target that probably does not fail on macOS, no statement that an agent drafted it). Repaired: target riscv32-none-none-eabi, full dump; a second fresh agent then passed it and could remove nothing. Not tested: swiftlang/swift#94525 (merged 2026-12-15) is in no published snapshot, so that the crash survives it is read from source; rerun the command on a newer snapshot before filing if one exists.

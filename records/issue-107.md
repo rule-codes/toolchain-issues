@@ -32,7 +32,7 @@ The stack that overflows is in `TypeDecoder` of the runtime (`libswiftCore`), se
 
 ### Upstream action
 
-New issue
+Do not file
 
 ### Crash signature
 
@@ -97,6 +97,8 @@ main-snapshot-2026-12-11
 - Start: a route coder of rule.codes nesting over a hundred levels, and the folder's program of 500 levels on a thread.
 - `issue-reduce` does not apply to a size: reduced by hand to a fixed point, the imports beyond Glibc, the array, the comparison and the prints removed. Depth and stack size are size parameters.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. Two rounds; in the second nothing could be removed. The first said a maintainer could reasonably call this expected on a 128 KiB stack; the same program runs with 256 KiB.
+
+Stress test 2027-01-02: a fresh agent reproduced the crash on 6.4.4, 6.5.x and main and judged it not a fault. Two other effects it saw, not reduced or searched beyond one query: types of 428 to 511 levels crash on a 512 KiB thread, and a type of 512 or more levels gives a null type at the default stack size.
 
 ### Upstream draft
 
@@ -165,4 +167,6 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), failed. Each agent got only the draft. It is not a demonstrated fault. The program crashes only on a thread stack picked by hand (128 KiB). 200 levels run on the 8 MiB main and task threads; about 427 levels fit in 512 KiB (Linux x86_64, about 1.2 KiB per level; macOS not run), and the claim about macOS in the draft has no evidence. The runtime already bounds the recursion (TypeDecoder's MaxDepth of 1024, swiftlang/swift#38192). Do not file.

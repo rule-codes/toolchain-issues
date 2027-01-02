@@ -124,15 +124,17 @@ Read by title only: swiftlang/swift#95016, #85654, #56758, #92312, #88088, #7460
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, issues and pull requests, open and closed, during the stress test. #69463 read: another fault. Verdict: no duplicate found. File a new issue.
+
 ### Minimal reproduction
 
 ```swift
-struct E<C> { init(_: () -> [C] = { [""] }) {} }
+struct E<C> { init(_: () -> C? = { "" }) {} }
 E<Int>()
 ```
 
 ```sh
-swiftc -typecheck r.swift
+swiftc r.swift
 ```
 
 ### Reproduces on
@@ -146,43 +148,55 @@ main-snapshot-2026-12-11
 - By hand and in review: the label, `_ =` and a second parameter removed; `() -> [C] = { [""] }` is a shorter spelling of the same mismatch.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. Two rounds; the second removed no ingredient, and its shorter spelling is adopted.
 
+Stress test 2027-01-02: the array literal and `-typecheck` removed. Independent review: reproduced from the draft alone on 6.4.4, 6.5.x and main; nothing left to remove.
+
 ### Upstream draft
 
-**Title:** "failed to produce diagnostic" when a defaulted closure argument does not fit the generic argument
+**Title:** "failed to produce diagnostic" when a default closure's optional result does not match the explicit generic argument
 
 ### Description
-The default value `{ [""] }` fits `() -> [C]` only when `C` is `String`. Calling the initializer with `C == Int` and leaving the default in place, the type checker fails to produce any diagnostic.
+The default value `{ "" }` fits `() -> C?` when `C` is `String`, so the declaration is accepted. Calling the initializer with `C == Int` and omitting the argument is rightly rejected, but the type checker reports "failed to produce diagnostic for expression" instead of the mismatch.
 
 ### Reproduction
 ```swift
-struct E<C> { init(_: () -> [C] = { [""] }) {} }
+struct E<C> { init(_: () -> C? = { "" }) {} }
 E<Int>()
 ```
 
-```sh
-swiftc -typecheck r.swift
-```
-
-The output is
-
-```
+```console
+$ swiftc r.swift
 r.swift:2:1: error: failed to produce diagnostic for expression; please submit a bug report (https://swift.org/contributing/#reporting-bugs)
+1 | struct E<C> { init(_: () -> C? = { "" }) {} }
+2 | E<Int>()
+  | `- error: failed to produce diagnostic for expression; please submit a bug report (https://swift.org/contributing/#reporting-bugs)
+3 | 
 ```
 
 ### Expected behavior
-A diagnostic that says the default value does not fit.
+An error saying that the default value does not match the parameter type for `C == Int`, as the compiler already gives when the parameter type is `() -> C` instead of `() -> C?`:
+
+```
+r.swift:2:1: error: cannot convert default value of type '() -> Int' to expected argument type '() -> String' for parameter #0
+```
+
+(The two types in that existing message look swapped: the default value is the `() -> String`.)
 
 ### Environment
 ```
+$ swiftc -version
 Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 Target: x86_64-unknown-linux-gnu
 Build config: +assertions
 ```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
+This is the main development snapshot of 2026-12-11, on Ubuntu 24.04. The result is the same with the 6.5 development snapshot of 2026-12-11 and with Swift 6.4.4.
 
 ### Additional information
-- The same on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4.
-- Passing the same closure explicitly, `E<Int>({ [""] })`, gives a conversion diagnostic.
+- The same error appears with `() -> [C] = { [""] }`, with `(C) -> Void = { (_: String) in }`, and when the default is a named function of type `() -> String?` instead of a closure.
+- With a default that is not a function (`init(_: C? = "")`), or with the closure passed explicitly (`E<Int>({ "" })`), the mismatch is diagnosed.
+- `-Xfrontend -debug-constraints` shows that the solver records `fix generic argument mismatch` for the call, at the function result of argument #0. For `() -> C` it records `allow default expression conversion mismatch` instead.
+- #69463 also concerns an optional default that does not match the explicit generic argument, but not of function type; its example now gets a diagnostic on the same snapshot.
+
+An AI agent drafted this report and ran the commands in it.
 
 ### Readiness
 
@@ -193,4 +207,6 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. Each agent got only the draft. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guides as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. It failed as first drafted (not minimal, title too broad, output shortened). Repaired over two rounds; a third fresh agent passed it unchanged.

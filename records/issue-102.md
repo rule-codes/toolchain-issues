@@ -101,14 +101,16 @@ Read by title only: swiftlang/swift#95483 (a lifetime fix on 6.5). No match.
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, issues and pull requests, open and closed, during the stress test. Verdict: no duplicate found. File a new issue.
+
 ### Minimal reproduction
 
 ```swift
-struct L { let t: (Result<Span<Int>, Never>) -> () }
+public struct L { public let t: (Result<RawSpan, Never>) -> () }
 ```
 
 ```sh
-swiftc -emit-module -enable-testing r.swift
+swiftc r.swift
 ```
 
 ### Reproduces on
@@ -122,87 +124,120 @@ main-snapshot-2026-12-11
 - `issue-reduce`: `Reduced 166 → 95 bytes (5 lines) in 6 steps, 32 runs, 2 passes (last pass kept nothing: fixed point)`.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. No ingredient could be removed.
 
+Stress test 2027-01-02: `RawSpan` for `Span<Int>`, `public` for `-enable-testing`, then `-c` and `-emit-module` removed. Independent review: reproduced from the draft alone; nothing left to remove. The toolchain matrix results hold for the new reproduction (6.4.4, 6.5.x, main).
+
 ### Upstream draft
 
-**Title:** Assertion in computeMinimalGenericSignature for a stored closure that takes a Result of a Span with -enable-testing
+**Title:** Compiler crash: public closure property taking `Result<RawSpan, Never>` ("Not a from-source top-level generic signature rewrite system")
 
 ### Description
-With `-enable-testing`, a stored property whose type is a function taking `Result<Span<Int>, Never>` crashes the compiler while it builds the key path signature of the property.
+
+A `public` stored or computed property in a non-generic type crashes the compiler in SILGen when its type is a function with a parameter of type `Result<RawSpan, Never>`. The crash happens while SILGen computes the generic signature for the key path property descriptor.
 
 ### Reproduction
+
 ```swift
-struct L { let t: (Result<Span<Int>, Never>) -> () }
+public struct L { public let t: (Result<RawSpan, Never>) -> () }
 ```
 
 ```sh
-swiftc -emit-module -enable-testing r.swift
+swiftc r.swift
 ```
 
 ### Stack dump
-```
+
+```text
 Assertion failed: (!Params.empty() && "Not a from-source top-level generic signature rewrite system"), function computeMinimalGenericSignature at RequirementMachineRequests.cpp:492.
 (to display assertion configuration options: -Xllvm -assert-help)
 
 Please submit a bug report (https://swift.org/contributing/#reporting-bugs) and include the crash backtrace.
 Stack dump:
+0.	Program arguments: <toolchain>/usr/bin/swift-frontend -frontend -c -primary-file r.swift -target x86_64-unknown-linux-gnu -disable-objc-interop -no-color-diagnostics -Xcc -fno-color-diagnostics -empty-abi-descriptor -no-auto-bridging-header-chaining -module-name r -in-process-plugin-server-path <toolchain>/usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path <toolchain>/usr/lib/swift/host/plugins -plugin-path <toolchain>/usr/local/lib/swift/host/plugins -o /tmp/TemporaryDirectory.sOVRvL/r-1.o
 1.	Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 2.	Compiling with effective version 5.10
-3.	While evaluating request ASTLoweringRequest(Lowering AST to SIL for module r)
-4.	While silgen visitDecl 'L' (at r.swift:1:1)
+3.	While evaluating request ASTLoweringRequest(Lowering AST to SIL for file "r.swift")
+4.	While silgen visitDecl 'L' (at r.swift:1:8)
 5.	While evaluating request AbstractGenericSignatureRequest(NULL, {}, {Success : Copyable, Success : Escapable}, DefaultRequirementOptions(expandingDefaults=0, inferOutOfScopeImpliedInverses=0))
 6.	While evaluating request AbstractGenericSignatureRequest(NULL, {}, {τ_0_0 : Copyable, τ_0_0 : Escapable}, DefaultRequirementOptions(expandingDefaults=0, inferOutOfScopeImpliedInverses=0))
 7.	Assertion failed: (!Params.empty() && "Not a from-source top-level generic signature rewrite system"), function computeMinimalGenericSignature at RequirementMachineRequests.cpp:492.
 | 	(to display assertion configuration options: -Xllvm -assert-help)
- #0 0x000056101124abfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
- #1 0x0000561011247ae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
- #2 0x000056101124b9ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
- #3 0x00007fb339a45330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
- #4 0x00007fb339a9e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
- #5 0x00007fb339a9e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
- #6 0x00007fb339a9e8fc pthread_kill ./nptl/pthread_kill.c:89:10
- #7 0x00007fb339a4527e raise ./signal/../sysdeps/posix/raise.c:27:6
- #8 0x00007fb339a288ff abort ./stdlib/abort.c:81:7
- #9 0x000056100ac30bd2 (<toolchain>/usr/bin/swift-frontend+0x3293bd2)
-#10 0x000056100ac30b87 (<toolchain>/usr/bin/swift-frontend+0x3293b87)
-#11 0x000056100aa48b36 swift::rewriting::RequirementMachine::computeMinimalGenericSignature(bool) (<toolchain>/usr/bin/swift-frontend+0x30abb36)
-#12 0x000056100aa499e6 swift::AbstractGenericSignatureRequest::evaluate(swift::Evaluator&, swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>) const (<toolchain>/usr/bin/swift-frontend+0x30ac9e6)
-#13 0x000056100a091801 swift::GenericSignatureWithError swift::SimpleRequest<swift::AbstractGenericSignatureRequest, swift::GenericSignatureWithError (swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>), (swift::RequestFlags)2>::callDerived<0ul, 1ul, 2ul, 3ul>(swift::Evaluator&, std::integer_sequence<unsigned long, 0ul, 1ul, 2ul, 3ul>) const crtstuff.c:0:0
-#14 0x000056100a0904c9 swift::SimpleRequest<swift::AbstractGenericSignatureRequest, swift::GenericSignatureWithError (swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>), (swift::RequestFlags)2>::evaluateRequest(swift::AbstractGenericSignatureRequest const&, swift::Evaluator&) crtstuff.c:0:0
-#15 0x000056100a943e9d swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultUncached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignat
-#16 0x000056100a94222d swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultUncached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignat
-#17 0x000056100a941e96 swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultCached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'(), (void*)0>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGener
-#18 0x000056100a93d90c swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType) (<toolchain>/usr/bin/swift-frontend+0x2fa090c)
-#19 0x000056100aa49194 swift::AbstractGenericSignatureRequest::evaluate(swift::Evaluator&, swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>) const (<toolchain>/usr/bin/swift-frontend+0x30ac194)
-#20 0x000056100a091801 swift::GenericSignatureWithError swift::SimpleRequest<swift::AbstractGenericSignatureRequest, swift::GenericSignatureWithError (swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>), (swift::RequestFlags)2>::callDerived<0ul, 1ul, 2ul, 3ul>(swift::Evaluator&, std::integer_sequence<unsigned long, 0ul, 1ul, 2ul, 3ul>) const crtstuff.c:0:0
-#21 0x000056100a0904c9 swift::SimpleRequest<swift::AbstractGenericSignatureRequest, swift::GenericSignatureWithError (swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>), (swift::RequestFlags)2>::evaluateRequest(swift::AbstractGenericSignatureRequest const&, swift::Evaluator&) crtstuff.c:0:0
-#22 0x000056100a943e9d swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultUncached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignat
-#23 0x000056100a94222d swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultUncached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignat
-#24 0x000056100a941e96 swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultCached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'(), (void*)0>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGener
-#25 0x000056100a93d90c swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType) (<toolchain>/usr/bin/swift-frontend+0x2fa090c)
-#26 0x000056100a93d72a swift::buildGenericSignatureWithError(swift::ASTContext&, swift::GenericSignature, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>) (<toolchain>/usr/bin/swift-frontend+0x2fa072a)
-#27 0x0000561009322b80 getKeyPathSupportingGenericSignature(swift::Type, swift::GenericSignature) SIL.cpp:0:0
-#28 0x0000561009322e97 getKeyPathSupportingGenericSignatureForValueType(swift::Type, swift::GenericSignature) SIL.cpp:0:0
-#29 0x0000561009322de4 getKeyPathSupportingGenericSignatureForValueType(swift::Type, swift::GenericSignature) SIL.cpp:0:0
-#30 0x0000561009322764 swift::AbstractStorageDecl::getPropertyDescriptorGenericSignature() const (<toolchain>/usr/bin/swift-frontend+0x1985764)
-#31 0x0000561009589aff swift::Lowering::SILGenModule::tryEmitPropertyDescriptor(swift::AbstractStorageDecl*) crtstuff.c:0:0
-#32 0x00005610096d0b91 (anonymous namespace)::SILGenType::visitAbstractStorageDecl(swift::AbstractStorageDecl*) SILGenType.cpp:0:0
+ #0 0x000055cf70b7bbfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
+ #1 0x000055cf70b78ae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
+ #2 0x000055cf70b7c9ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
+ #3 0x00007f0609845330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
+ #4 0x00007f060989e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
+ #5 0x00007f060989e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
+ #6 0x00007f060989e8fc pthread_kill ./nptl/pthread_kill.c:89:10
+ #7 0x00007f060984527e raise ./signal/../sysdeps/posix/raise.c:27:6
+ #8 0x00007f06098288ff abort ./stdlib/abort.c:81:7
+ #9 0x000055cf6a561bd2 (<toolchain>/usr/bin/swift-frontend+0x3293bd2)
+#10 0x000055cf6a561b87 (<toolchain>/usr/bin/swift-frontend+0x3293b87)
+#11 0x000055cf6a379b36 swift::rewriting::RequirementMachine::computeMinimalGenericSignature(bool) (<toolchain>/usr/bin/swift-frontend+0x30abb36)
+#12 0x000055cf6a37a9e6 swift::AbstractGenericSignatureRequest::evaluate(swift::Evaluator&, swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>) const (<toolchain>/usr/bin/swift-frontend+0x30ac9e6)
+#13 0x000055cf699c2801 swift::GenericSignatureWithError swift::SimpleRequest<swift::AbstractGenericSignatureRequest, swift::GenericSignatureWithError (swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>), (swift::RequestFlags)2>::callDerived<0ul, 1ul, 2ul, 3ul>(swift::Evaluator&, std::integer_sequence<unsigned long, 0ul, 1ul, 2ul, 3ul>) const crtstuff.c:0:0
+#14 0x000055cf699c14c9 swift::SimpleRequest<swift::AbstractGenericSignatureRequest, swift::GenericSignatureWithError (swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>), (swift::RequestFlags)2>::evaluateRequest(swift::AbstractGenericSignatureRequest const&, swift::Evaluator&) crtstuff.c:0:0
+#15 0x000055cf6a274e9d swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultUncached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
+#16 0x000055cf6a27322d swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultUncached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()) crtstuff.c:0:0
+#17 0x000055cf6a272e96 swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultCached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'(), (void*)0>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()) crtstuff.c:0:0
+#18 0x000055cf6a26e90c swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType) (<toolchain>/usr/bin/swift-frontend+0x2fa090c)
+#19 0x000055cf6a37a194 swift::AbstractGenericSignatureRequest::evaluate(swift::Evaluator&, swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>) const (<toolchain>/usr/bin/swift-frontend+0x30ac194)
+#20 0x000055cf699c2801 swift::GenericSignatureWithError swift::SimpleRequest<swift::AbstractGenericSignatureRequest, swift::GenericSignatureWithError (swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>), (swift::RequestFlags)2>::callDerived<0ul, 1ul, 2ul, 3ul>(swift::Evaluator&, std::integer_sequence<unsigned long, 0ul, 1ul, 2ul, 3ul>) const crtstuff.c:0:0
+#21 0x000055cf699c14c9 swift::SimpleRequest<swift::AbstractGenericSignatureRequest, swift::GenericSignatureWithError (swift::GenericSignatureImpl const*, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>), (swift::RequestFlags)2>::evaluateRequest(swift::AbstractGenericSignatureRequest const&, swift::Evaluator&) crtstuff.c:0:0
+#22 0x000055cf6a274e9d swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultUncached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
+#23 0x000055cf6a27322d swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultUncached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()) crtstuff.c:0:0
+#24 0x000055cf6a272e96 swift::AbstractGenericSignatureRequest::OutputType swift::Evaluator::getResultCached<swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'(), (void*)0>(swift::AbstractGenericSignatureRequest const&, swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType)::'lambda'()) crtstuff.c:0:0
+#25 0x000055cf6a26e90c swift::AbstractGenericSignatureRequest::OutputType swift::evaluateOrDefault<swift::AbstractGenericSignatureRequest>(swift::Evaluator&, swift::AbstractGenericSignatureRequest, swift::AbstractGenericSignatureRequest::OutputType) (<toolchain>/usr/bin/swift-frontend+0x2fa090c)
+#26 0x000055cf6a26e72a swift::buildGenericSignatureWithError(swift::ASTContext&, swift::GenericSignature, llvm::SmallVector<swift::GenericTypeParamType*, 2u>, llvm::SmallVector<swift::Requirement, 2u>, swift::optionset::OptionSet<swift::DefaultRequirementFlags, unsigned char>) (<toolchain>/usr/bin/swift-frontend+0x2fa072a)
+#27 0x000055cf68c53b80 getKeyPathSupportingGenericSignature(swift::Type, swift::GenericSignature) SIL.cpp:0:0
+#28 0x000055cf68c53e97 getKeyPathSupportingGenericSignatureForValueType(swift::Type, swift::GenericSignature) SIL.cpp:0:0
+#29 0x000055cf68c53de4 getKeyPathSupportingGenericSignatureForValueType(swift::Type, swift::GenericSignature) SIL.cpp:0:0
+#30 0x000055cf68c53764 swift::AbstractStorageDecl::getPropertyDescriptorGenericSignature() const (<toolchain>/usr/bin/swift-frontend+0x1985764)
+#31 0x000055cf68ebaaff swift::Lowering::SILGenModule::tryEmitPropertyDescriptor(swift::AbstractStorageDecl*) crtstuff.c:0:0
+#32 0x000055cf69001b91 (anonymous namespace)::SILGenType::visitAbstractStorageDecl(swift::AbstractStorageDecl*) SILGenType.cpp:0:0
+#33 0x000055cf690019bf (anonymous namespace)::SILGenType::visitVarDecl(swift::VarDecl*) SILGenType.cpp:0:0
+#34 0x000055cf68ffbfc2 (anonymous namespace)::SILGenType::emitType() SILGenType.cpp:0:0
+#35 0x000055cf68ffbe98 swift::Lowering::SILGenModule::visitNominalTypeDecl(swift::NominalTypeDecl*) crtstuff.c:0:0
+#36 0x000055cf68ebb454 swift::Lowering::SILGenModule::emitSourceFile(swift::SourceFile*) crtstuff.c:0:0
+#37 0x000055cf68ebbae4 swift::ASTLoweringRequest::evaluate(swift::Evaluator&, swift::ASTLoweringDescriptor) const (<toolchain>/usr/bin/swift-frontend+0x1bedae4)
+#38 0x000055cf68fe2997 swift::SimpleRequest<swift::ASTLoweringRequest, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>> (swift::ASTLoweringDescriptor), (swift::RequestFlags)17>::evaluateRequest(swift::ASTLoweringRequest const&, swift::Evaluator&) crtstuff.c:0:0
+#39 0x000055cf68ec108d swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
+#40 0x000055cf68ec0e0c swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()) crtstuff.c:0:0
+#41 0x000055cf68ebc592 swift::performASTLowering(swift::FileUnit&, swift::Lowering::TypeConverter&, swift::SILOptions const&, swift::IRGenOptions const*) (<toolchain>/usr/bin/swift-frontend+0x1bee592)
+#42 0x000055cf6811e8b2 swift::performCompileStepsPostSema(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) (<toolchain>/usr/bin/swift-frontend+0xe508b2)
+#43 0x000055cf6813d9b1 withSemanticAnalysis(swift::CompilerInstance&, swift::FrontendObserver*, llvm::function_ref<bool (swift::CompilerInstance&)>, bool) FrontendTool.cpp:0:0
+#44 0x000055cf68126e1d performCompile(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) FrontendTool.cpp:0:0
+#45 0x000055cf68121fab swift::performFrontend(llvm::ArrayRef<char const*>, char const*, void*, swift::FrontendObserver*) (<toolchain>/usr/bin/swift-frontend+0xe53fab)
+#46 0x000055cf67d4f6bb swift::mainEntry(int, char const**) (<toolchain>/usr/bin/swift-frontend+0xa816bb)
+#47 0x00007f060982a1ca __libc_start_call_main ./csu/../sysdeps/nptl/libc_start_call_main.h:74:3
+#48 0x00007f060982a28b call_init ./csu/../csu/libc-start.c:128:20
+#49 0x00007f060982a28b __libc_start_main ./csu/../csu/libc-start.c:347:5
+#50 0x000055cf67d4e745 _start (<toolchain>/usr/bin/swift-frontend+0xa80745)
 ```
 
 ### Expected behavior
-The module is emitted.
+
+The file compiles. `swiftc -typecheck` accepts it, and it compiles when the property is internal.
 
 ### Environment
+
 ```
+$ swiftc -version
 Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 Target: x86_64-unknown-linux-gnu
 Build config: +assertions
 ```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
+
+Ubuntu 24.04, x86_64, main development snapshot of 2026-12-11.
 
 ### Additional information
-- The stack dump is abridged: it stops after frame #32, the program arguments are left out and paths are shortened.
-- Also crashes on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4.
-- `-enable-testing` is what debug builds of a package pass. A `public` struct with a `public` property crashes without it.
+
+- The same assertion fails on the 6.5 development snapshot of 2026-12-11 and on the 6.4.4 release.
+- With `-enable-testing` an internal property crashes too, so `swift build` fails in debug for a package with `struct L { let t: (Result<RawSpan, Never>) -> () }`, while `swift build -c release` succeeds.
+- These variants compile: a parameter of type `RawSpan`, `RawSpan?` or `Result<Int, Never>`, and the same property in a generic `struct L<T>`.
+- Neither the function type nor a `~Escapable` type is essential: with `public struct E: ~Copyable {}`, a computed property `public var t: Result<E, Never> { fatalError() }` in `L` fails the same assertion.
+- Possible cause, from reading the source only: `getKeyPathSupportingGenericSignature` in `lib/SIL/IR/SIL.cpp` adds the conditional requirements of the root conformance to the context's signature without substituting `RawSpan` for `Success` (see the `Success : Copyable, Success : Escapable` request in the dump). In a non-generic context that signature has no parameters, which is what the assertion checks.
+- In the stack dump, the toolchain path is replaced by `<toolchain>` and the runtime backtracer's register dump is left out.
+- This report was drafted by an AI agent, which also ran the reproductions.
 
 ### Readiness
 
@@ -213,4 +248,6 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. Each agent got only the draft. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guides as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. It failed as first drafted (not minimal, abridged stack dump, no statement that an agent drafted it). Repaired: one public declaration and `swiftc r.swift`; two further fresh agents reproduced it, the last removing nothing.
