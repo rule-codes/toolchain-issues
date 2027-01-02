@@ -90,6 +90,8 @@ No result.
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, open and closed, issues and pull requests: no duplicate found; swiftlang/swift#28594 (a guard against self-recursive key path dynamic member lookup) is named as possibly related.
+
 ### Minimal reproduction
 
 ```swift
@@ -99,11 +101,11 @@ extension P {
     subscript(dynamicMember k: KeyPath<A, Int>) -> Int { 0 }
 }
 extension Optional: P where Wrapped: P { typealias A = Wrapped.A? }
-(nil ?? 0).x
+Optional.x
 ```
 
 ```sh
-swiftc -typecheck r.swift
+swiftc r.swift
 ```
 
 ### Reproduces on
@@ -118,10 +120,10 @@ main-snapshot-2026-12-11
 
 ### Upstream draft
 
-**Title:** Type checker never finishes on a failing member access through @dynamicMemberLookup on a protocol that Optional conforms to
+**Title:** Type checker does not finish on a member access through @dynamicMemberLookup when a conditional conformance makes an associated type `Wrapped.A?`
 
 ### Description
-A protocol with a `@dynamicMemberLookup` subscript is adopted by `Optional` with an associated type `Wrapped.A?`. A member access that should fail then never finishes type checking: the solver adds one more `.A` to an unresolved type at each step. No diagnostic is printed.
+A protocol has a `@dynamicMemberLookup` subscript with a key path rooted in its associated type `A`, and `Optional` conforms to it conditionally with `typealias A = Wrapped.A?`. Type checking `Optional.x`, where nothing determines `Wrapped`, did not finish within 100 seconds and printed no diagnostic.
 
 ### Reproduction
 ```swift
@@ -131,15 +133,15 @@ extension P {
     subscript(dynamicMember k: KeyPath<A, Int>) -> Int { 0 }
 }
 extension Optional: P where Wrapped: P { typealias A = Wrapped.A? }
-(nil ?? 0).x
+Optional.x
 ```
 
 ```sh
-swiftc -typecheck r.swift
+swiftc r.swift
 ```
 
 ### Expected behavior
-An error at once.
+A diagnostic at once, as with `typealias A = Wrapped.A` ("generic parameter 'Wrapped' could not be inferred").
 
 ### Environment
 ```
@@ -150,9 +152,11 @@ Build config: +assertions
 Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Additional information
-- The same on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4 (stopped after 100 seconds or more).
-- With `typealias A = Wrapped.A` an error appears at once.
-- `-Xfrontend -solver-expression-time-threshold=5` does not stop it.
+- The same on the 6.5.x snapshot of 2026-12-11, the 6.4.x snapshot of 2026-12-18 and Swift 6.4.4 (each stopped after 100 seconds).
+- `-Xfrontend -solver-expression-time-threshold=5` does not stop it on the main snapshot.
+- `Optional.none.x` also did not finish (stopped after 60 seconds).
+- It was first seen as `(nil ?? 0).x` with the same declarations, which did not finish either.
+- Possibly related: #28594, which added a guard against self-recursive key path dynamic member lookup.
 
 An AI agent drafted this report.
 
@@ -162,6 +166,14 @@ An AI agent drafted this report.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Stress test
+
+**Passed, after repair.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
+
+The draft was not reduced and called "never finishes" what had not been timed. Fresh agents reduced it twice (to `Optional.x`, without `??`, `nil` or `0`, then without the constraint on `A`) and found the flag `-typecheck` unneeded. Each time limit now stated was run; with plain `swiftc` the program ran 100 seconds with no output on all four compilers. A fresh agent could not shrink the code further. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
+
+Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
 
 ### Filing record
 
