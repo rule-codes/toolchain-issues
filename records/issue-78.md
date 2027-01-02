@@ -155,6 +155,8 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 - Calling the method with a closure fails the same way.
 - With `some Database`, or by passing the existential to a generic function that opens it, a call compiles.
 
+An AI agent drafted this report.
+
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.

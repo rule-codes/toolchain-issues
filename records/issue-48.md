@@ -117,6 +117,8 @@ main-snapshot-2026-12-11
 ### Description
 With the default build system, `swift test` on Linux crashes with `could not find test bundle path` when a test target's name contains a dot, such as `A.T`. No test can run.
 
+An AI agent drafted this report.
+
 ### Expected behavior
 `swift test` succeeds.
 

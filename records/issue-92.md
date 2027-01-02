@@ -284,6 +284,8 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 - A captured local `var`, and `isolated` with a concrete actor type, give the same error.
 - Related but different: #88627 (no `sending`; its example compiles on this snapshot).
 
+An AI agent drafted this report.
+
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.

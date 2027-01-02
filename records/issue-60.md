@@ -173,6 +173,8 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 - It fails the same way when `C` is generic (`typealias A<T> = C<T>`).
 - The error is not specific to extensions: `func f(_: A.M) {}` gets it too.
 
+An AI agent drafted this report.
+
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.

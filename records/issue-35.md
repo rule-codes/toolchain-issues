@@ -207,6 +207,8 @@ func resume<V>(_ body: @Sendable (sending () -> V) -> Void, _ value: sending V) 
 - `sending` on the closure's own parameter is needed: without it the file compiles.
 - Without `sending` on `v` the compiler still aborts, in SIL verification instead.
 
+An AI agent drafted this report.
+
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.

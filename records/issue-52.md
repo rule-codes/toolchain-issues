@@ -201,6 +201,8 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 - Also crashes on the 6.5.x snapshot of 2026-12-11. Swift 6.4.4 (no assertions) segfaults in the same pass on about half of the runs and exits 0 on the others.
 - Without `-enable-library-evolution`, without `@inlinable`, or with `@frozen` on `B`, it compiles.
 
+An AI agent drafted this report.
+
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.

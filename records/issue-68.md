@@ -154,6 +154,8 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 - With `typealias A = Wrapped.A` an error appears at once.
 - `-Xfrontend -solver-expression-time-threshold=5` does not stop it.
 
+An AI agent drafted this report.
+
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.

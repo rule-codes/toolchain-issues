@@ -183,6 +183,8 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 - With `Int.init(_:)` written out, the error is the expected `cannot convert value of type 'Int?' to specified type 'Int'`.
 - First seen with `withContiguousStorageIfAvailable { $0.first.map(Int.init) }` in a function returning `Int?`.
 
+An AI agent drafted this report.
+
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.

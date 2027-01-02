@@ -211,6 +211,8 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 - `[{ () throws(any Error) in }]` compiles.
 - https://github.com/swiftlang/swift/pull/95092 (for #92312) is in this main snapshot and does not cure this.
 
+An AI agent drafted this report.
+
 ### Readiness
 
 - [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.
