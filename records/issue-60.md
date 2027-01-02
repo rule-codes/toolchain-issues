@@ -109,6 +109,8 @@ Read by title only: swiftlang/swift#43248, #33763, #39652, #18831, #1297. None i
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, open and closed, issues and pull requests: no duplicate found.
+
 ### Minimal reproduction
 
 ```swift
@@ -118,7 +120,7 @@ extension A.M {}
 ```
 
 ```sh
-swiftc -typecheck r.swift
+swiftc r.swift
 ```
 
 ### Reproduces on
@@ -134,10 +136,10 @@ main-snapshot-2026-12-11
 
 ### Upstream draft
 
-**Title:** Member type of a generic type alias used without arguments is not found (`A.M`)
+**Title:** Wrong diagnostic "'M' is not a member type" for `A.M` when `A` is a generic type alias written without arguments
 
 ### Description
-`C.M` can be extended, but not through a generic alias `typealias A<T> = C`: `extension A.M {}` says that `M` is not a member type of `A`.
+For a generic alias `typealias A<T> = C`, `extension A.M {}` is rejected with the message that `M` is not a member type of `A`. `M` is a member type of `C`, and `extension A<Int>.M {}` compiles, so what is missing is the generic argument, which the message does not say.
 
 ### Reproduction
 ```swift
@@ -147,17 +149,22 @@ extension A.M {}
 ```
 
 ```sh
-swiftc -typecheck r.swift
+swiftc r.swift
 ```
 
 The output is
 
 ```
 r.swift:3:13: error: 'M' is not a member type of type 'r.A'
+1 | struct C { struct M {} }
+2 | typealias A<T> = C
+3 | extension A.M {}
+  |             `- error: 'M' is not a member type of type 'r.A'
+4 | 
 ```
 
 ### Expected behavior
-`extension A.M {}` is accepted as `extension C.M {}` is, or the diagnostic says why not.
+`extension A.M {}` is accepted as `extension C.M {}` is, or the diagnostic says that `A` needs generic arguments.
 
 ### Environment
 ```
@@ -170,8 +177,9 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 ### Additional information
 - The same on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4.
 - `extension C.M {}` and `extension A {}` compile, and so does `extension A<Int>.M {}`.
-- It fails the same way when `C` is generic (`typealias A<T> = C<T>`).
-- The error is not specific to extensions: `func f(_: A.M) {}` gets it too.
+- It is not specific to extensions: `func f(_: A.M) {}` gets the same message.
+- [docs/Generics, "Unbound Generic Types"](https://github.com/swiftlang/swift/blob/main/docs/Generics/chapters/type-resolution.tex), describes "A limitation": no member type access through a generic type alias without generic arguments. If that still stands for `extension A.M {}`, this report is about the message only.
+- With a generic `C` (`struct C<T> { struct M {} }`), `typealias A<T> = C<T>` gets the same message for `extension A.M {}`, while `typealias A = C` accepts it. With `typealias A = C`, `func f(_: A.M) {}` is rejected with `reference to generic type 'A' (aka 'C') requires arguments in <...>`.
 
 An AI agent drafted this report.
 
@@ -181,6 +189,14 @@ An AI agent drafted this report.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Stress test
+
+**Passed, after repair.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
+
+The compiler's own generics documentation calls this a limitation, which the draft did not say; the report is now about the misleading message. A second fresh agent then found the flag `-typecheck` unneeded and the output cut; both were fixed and run on all four compilers. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
+
+Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
 
 ### Filing record
 

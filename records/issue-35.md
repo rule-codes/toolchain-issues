@@ -101,6 +101,8 @@ Read and set aside, from their pages: swiftlang/swift#73210 (`transferring` resu
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, open and closed, issues and pull requests: no duplicate found.
+
 ### Minimal reproduction
 
 ```swift
@@ -108,7 +110,7 @@ func f(v: sending (), b: (sending () -> ()) -> ()) { b { v } }
 ```
 
 ```sh
-swiftc -c r.swift
+swiftc r.swift
 ```
 
 ### Reproduces on
@@ -136,7 +138,7 @@ func f(v: sending (), b: (sending () -> ()) -> ()) { b { v } }
 ```
 
 ```sh
-swiftc -c r.swift
+swiftc r.swift
 ```
 
 ### Stack dump
@@ -190,10 +192,11 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 ### Additional information
 - The stack dump is abridged: it stops after frame #20, the program arguments are left out, and paths are shortened.
 - Swift 6.5.x snapshot of 2026-12-11: the same assertion (line 939).
-- Swift 6.4.4 release (no assertions): this file compiles. An async, generic form of the same pattern, built with `-Onone -swift-version 6 -parse-as-library` by 6.4.4, runs into `freed pointer was not the last allocation` and aborts; with `-O` it prints `hello`:
+- Swift 6.4.x snapshot of 2026-12-18 (6.4.5-dev, assertions): the compiler also aborts on this file, in SIL verification: `SIL verification failed: return with stack allocs that haven't been deallocated`.
+- Swift 6.4.4 release (no assertions): this file compiles. An async, generic form of the same pattern, built by 6.4.4 with `swiftc -parse-as-library`, compiles, and the program aborts with `freed pointer was not the last allocation`; built with `-O -parse-as-library` it prints `hello`:
 
 ```
-func resume<V>(_ body: @Sendable (sending () -> V) -> Void, _ value: sending V) async {
+func resume<V>(_ body: (sending () -> V) -> Void, _ value: sending V) async {
     body { value }
 }
 
@@ -215,6 +218,14 @@ An AI agent drafted this report.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Stress test
+
+**Passed, after repair.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
+
+The flag `-c` was not needed, the 6.4.x result (a SIL verification failure) was missing, and the second example had flags it did not need. A second fresh agent passed the repaired draft. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
+
+Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/crash-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
 
 ### Filing record
 

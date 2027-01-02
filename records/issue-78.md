@@ -88,14 +88,12 @@ No result.
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, open and closed, issues and pull requests: no duplicate found; the nearest, swiftlang/swift#94774, has the same message for a mismatch that should be rejected.
+
 ### Minimal reproduction
 
 ```swift
-protocol Database {
-    associatedtype Connection: ~Copyable
-    func write(_: (borrowing Connection) -> ())
-}
-func f(_ d: any Database) { _ = d.write }
+func f<T: ~Copyable>(_ g: @escaping (borrowing any ~Copyable) -> ()) -> (borrowing T) -> () { g }
 ```
 
 ```sh
@@ -115,18 +113,14 @@ main-snapshot-2026-12-11
 
 ### Upstream draft
 
-**Title:** "copy of non-'Copyable' typed value" on a method reference through an existential whose associated type is ~Copyable
+**Title:** "copy of non-'Copyable' typed value" when converting a function taking `borrowing any ~Copyable` to one taking a borrowed `T: ~Copyable`
 
 ### Description
-Referring to a method that takes `(borrowing Connection) -> ()` on an `any Database`, where `Connection: ~Copyable` is an associated type, stops the compiler with its own internal error.
+Converting a `(borrowing any ~Copyable) -> ()` function to `(borrowing T) -> ()`, where `T: ~Copyable`, type-checks and then fails with the compiler's own "This is a compiler bug" error.
 
 ### Reproduction
 ```swift
-protocol Database {
-    associatedtype Connection: ~Copyable
-    func write(_: (borrowing Connection) -> ())
-}
-func f(_ d: any Database) { _ = d.write }
+func f<T: ~Copyable>(_ g: @escaping (borrowing any ~Copyable) -> ()) -> (borrowing T) -> () { g }
 ```
 
 ```sh
@@ -140,7 +134,7 @@ The output is
 ```
 
 ### Expected behavior
-The reference is accepted, or rejected with a diagnostic that says why.
+The conversion is accepted, or rejected with a diagnostic that says why.
 
 ### Environment
 ```
@@ -152,8 +146,19 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Additional information
 - The same on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4 (which words it "copy of noncopyable typed value").
-- Calling the method with a closure fails the same way.
-- With `some Database`, or by passing the existential to a generic function that opens it, a call compiles.
+- It compiles if both `borrowing` are changed to `consuming`.
+- `swiftc -typecheck` accepts the file. In the `-emit-silgen` output, the reabstraction thunk for the conversion does `copy_addr %0 to [init]` from the borrowed `T` into an `any ~Copyable`.
+- The same error appears on referring, through an existential, to a method that takes a closure with a `borrowing` parameter of a `~Copyable` associated type, which is where this shows up without a written conversion:
+
+```swift
+protocol Database {
+    associatedtype Connection: ~Copyable
+    func write(_: (borrowing Connection) -> ())
+}
+func f(_ d: any Database) { _ = d.write }
+```
+
+- In that example, calling the method with a closure (`d.write { _ in }`) fails the same way. With `some Database`, or by passing the existential to a generic function that opens it, the call compiles.
 
 An AI agent drafted this report.
 
@@ -163,6 +168,14 @@ An AI agent drafted this report.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Stress test
+
+**Passed, after repair.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
+
+The protocol, associated type, method and existential could all be removed: the reproduction is now one function conversion, and the old example is kept as additional information. A second fresh agent passed it; one broad sentence it named was narrowed. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
+
+Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
 
 ### Filing record
 

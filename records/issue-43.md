@@ -108,6 +108,8 @@ Read and set aside, from their pages: swiftlang/swift#92312 (IRGen, a parameter 
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, open and closed, issues and pull requests: no duplicate found.
+
 ### Minimal reproduction
 
 ```swift
@@ -116,7 +118,7 @@ enum E: Error {}
 ```
 
 ```sh
-swiftc -c r.swift
+swiftc r.swift
 ```
 
 ### Reproduces on
@@ -132,10 +134,10 @@ main-snapshot-2026-12-11
 
 ### Upstream draft
 
-**Title:** Compiler crash on a closure with explicit typed throws on a `throws(E)` closure literal inside an array literal
+**Title:** SIL verification failure on a `throws(E)` closure literal inside an array literal
 
 ### Description
-A closure literal written with `throws(E)`, where `E` is an error enum declared in the same file, inside an array literal crashes the compiler while it lowers the closure.
+A closure literal written with `throws(E)`, where `E` is an error type declared in the same file, such as an empty enum, crashes the compiler when it is an element of an array literal: the closure's SIL function fails verification during SIL generation.
 
 ### Reproduction
 ```swift
@@ -144,7 +146,7 @@ enum E: Error {}
 ```
 
 ```sh
-swiftc -c r.swift
+swiftc r.swift
 ```
 
 ### Stack dump
@@ -169,31 +171,55 @@ Stack dump:
  for expression at [r.swift:2:2 - line:2:20] RangeText="{ () throws(E) in "
 5.	While verifying SIL function "@$s1ryyAA1EOYKcfU_".
  for expression at [r.swift:2:2 - line:2:20] RangeText="{ () throws(E) in "
- #0 0x000055aa18528bfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
- #1 0x000055aa18525ae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
- #2 0x000055aa185299ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
- #3 0x00007fa95f245330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
- #4 0x00007fa95f29e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
- #5 0x00007fa95f29e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
- #6 0x00007fa95f29e8fc pthread_kill ./nptl/pthread_kill.c:89:10
- #7 0x00007fa95f24527e raise ./signal/../sysdeps/posix/raise.c:27:6
- #8 0x00007fa95f2288ff abort ./stdlib/abort.c:81:7
- #9 0x000055aa107ffa3e swift::verificationFailure(llvm::Twine const&, swift::SILFunction const*, llvm::function_ref<void (swift::SILPrintContext&)>) (<toolchain>/usr/bin/swift-frontend+0x1b84a3e)
-#10 0x000055aa10801281 swift::SILFunction::verify(swift::CalleeCache*, swift::DominanceInfo*, bool, bool) const (<toolchain>/usr/bin/swift-frontend+0x1b86281)
-#11 0x000055aa108635d9 swift::Lowering::SILGenModule::postEmitFunction(swift::SILDeclRef, swift::SILFunction*) crtstuff.c:0:0
-#12 0x000055aa10862177 swift::Lowering::SILGenModule::emitFunctionDefinition(swift::SILDeclRef, swift::SILFunction*) crtstuff.c:0:0
-#13 0x000055aa1086d176 void llvm::function_ref<void ()>::callback_fn<swift::Lowering::SILGenModule::emitClosure(swift::AbstractClosureExpr*, swift::Lowering::FunctionTypeInfo const&)::$_0>(long) SILGen.cpp:0:0
-#14 0x000055aa1071b4bf swift::Lowering::TypeConverter::withClosureTypeInfo(swift::AbstractClosureExpr*, swift::Lowering::FunctionTypeInfo const&, llvm::function_ref<void ()>) (<toolchain>/usr/bin/swift-frontend+0x1aa04bf)
-#15 0x000055aa10866081 swift::Lowering::SILGenModule::emitClosure(swift::AbstractClosureExpr*, swift::Lowering::FunctionTypeInfo const&) crtstuff.c:0:0
-#16 0x000055aa108f4a80 (anonymous namespace)::RValueEmitter::emitClosureReference(swift::AbstractClosureExpr*, swift::Lowering::FunctionTypeInfo const&) SILGenExpr.cpp:0:0
-#17 0x000055aa108f4459 (anonymous namespace)::RValueEmitter::visitAbstractClosureExpr(swift::AbstractClosureExpr*, swift::Lowering::SGFContext) SILGenExpr.cpp:0:0
-#18 0x000055aa108dba3f swift::ASTVisitor<(anonymous namespace)::RValueEmitter, swift::Lowering::RValue, void, void, void, void, void, swift::Lowering::SGFContext>::visit(swift::Expr*, swift::Lowering::SGFContext) SILGenExpr.cpp:0:0
-#19 0x000055aa108c840c swift::Lowering::SILGenFunction::emitRValueAsSingleValue(swift::Expr*, swift::Lowering::SGFContext) crtstuff.c:0:0
-#20 0x000055aa1089fc43 swift::Lowering::SILGenFunction::emitConvertedRValue(swift::SILLocation, swift::Lowering::Conversion const&, swift::Lowering::SGFContext, llvm::function_ref<swift::Lowering::ManagedValue (swift::Lowering::SILGenFunction&, swift::SILLocation, swift::Lowering::SGFContext)>) crtstuff.c:0:0
+ #0 0x0000561048045bfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
+ #1 0x0000561048042ae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
+ #2 0x00005610480469ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
+ #3 0x00007f0249045330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
+ #4 0x00007f024909e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
+ #5 0x00007f024909e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
+ #6 0x00007f024909e8fc pthread_kill ./nptl/pthread_kill.c:89:10
+ #7 0x00007f024904527e raise ./signal/../sysdeps/posix/raise.c:27:6
+ #8 0x00007f02490288ff abort ./stdlib/abort.c:81:7
+ #9 0x000056104031ca3e swift::verificationFailure(llvm::Twine const&, swift::SILFunction const*, llvm::function_ref<void (swift::SILPrintContext&)>) (<toolchain>/usr/bin/swift-frontend+0x1b84a3e)
+#10 0x000056104031e281 swift::SILFunction::verify(swift::CalleeCache*, swift::DominanceInfo*, bool, bool) const (<toolchain>/usr/bin/swift-frontend+0x1b86281)
+#11 0x00005610403805d9 swift::Lowering::SILGenModule::postEmitFunction(swift::SILDeclRef, swift::SILFunction*) crtstuff.c:0:0
+#12 0x000056104037f177 swift::Lowering::SILGenModule::emitFunctionDefinition(swift::SILDeclRef, swift::SILFunction*) crtstuff.c:0:0
+#13 0x000056104038a176 void llvm::function_ref<void ()>::callback_fn<swift::Lowering::SILGenModule::emitClosure(swift::AbstractClosureExpr*, swift::Lowering::FunctionTypeInfo const&)::$_0>(long) SILGen.cpp:0:0
+#14 0x00005610402384bf swift::Lowering::TypeConverter::withClosureTypeInfo(swift::AbstractClosureExpr*, swift::Lowering::FunctionTypeInfo const&, llvm::function_ref<void ()>) (<toolchain>/usr/bin/swift-frontend+0x1aa04bf)
+#15 0x0000561040383081 swift::Lowering::SILGenModule::emitClosure(swift::AbstractClosureExpr*, swift::Lowering::FunctionTypeInfo const&) crtstuff.c:0:0
+#16 0x0000561040411a80 (anonymous namespace)::RValueEmitter::emitClosureReference(swift::AbstractClosureExpr*, swift::Lowering::FunctionTypeInfo const&) SILGenExpr.cpp:0:0
+#17 0x0000561040411459 (anonymous namespace)::RValueEmitter::visitAbstractClosureExpr(swift::AbstractClosureExpr*, swift::Lowering::SGFContext) SILGenExpr.cpp:0:0
+#18 0x00005610403f8a3f swift::ASTVisitor<(anonymous namespace)::RValueEmitter, swift::Lowering::RValue, void, void, void, void, void, swift::Lowering::SGFContext>::visit(swift::Expr*, swift::Lowering::SGFContext) SILGenExpr.cpp:0:0
+#19 0x00005610403e540c swift::Lowering::SILGenFunction::emitRValueAsSingleValue(swift::Expr*, swift::Lowering::SGFContext) crtstuff.c:0:0
+#20 0x00005610403bcc43 swift::Lowering::SILGenFunction::emitConvertedRValue(swift::SILLocation, swift::Lowering::Conversion const&, swift::Lowering::SGFContext, llvm::function_ref<swift::Lowering::ManagedValue (swift::Lowering::SILGenFunction&, swift::SILLocation, swift::Lowering::SGFContext)>) crtstuff.c:0:0
+#21 0x00005610404cee6f swift::Lowering::ArgumentSource::getConverted(swift::Lowering::SILGenFunction&, swift::Lowering::Conversion const&, swift::Lowering::SGFContext) && (<toolchain>/usr/bin/swift-frontend+0x1d36e6f)
+#22 0x00005610404cf8eb swift::Lowering::ArgumentSource::forwardInto(swift::Lowering::SILGenFunction&, swift::Lowering::AbstractionPattern, swift::Lowering::Initialization*, swift::Lowering::TypeLowering const&) && (<toolchain>/usr/bin/swift-frontend+0x1d378eb)
+#23 0x000056104040ff5b (anonymous namespace)::RValueEmitter::visitCollectionExpr(swift::CollectionExpr*, swift::Lowering::SGFContext) SILGenExpr.cpp:0:0
+#24 0x00005610403f8a2b swift::ASTVisitor<(anonymous namespace)::RValueEmitter, swift::Lowering::RValue, void, void, void, void, void, swift::Lowering::SGFContext>::visit(swift::Expr*, swift::Lowering::SGFContext) SILGenExpr.cpp:0:0
+#25 0x00005610403ebbdb swift::Lowering::SILGenFunction::emitIgnoredExpr(swift::Expr*) crtstuff.c:0:0
+#26 0x00005610404bfd1a swift::Lowering::SILGenTopLevel::visitTopLevelCodeDecl(swift::TopLevelCodeDecl*) (<toolchain>/usr/bin/swift-frontend+0x1d27d1a)
+#27 0x00005610404bdc4c swift::Lowering::SILGenTopLevel::visitSourceFile(swift::SourceFile*) (<toolchain>/usr/bin/swift-frontend+0x1d25c4c)
+#28 0x00005610404bd010 swift::Lowering::SILGenModule::emitEntryPoint(swift::SourceFile*, swift::SILFunction*) crtstuff.c:0:0
+#29 0x00005610404bf36e swift::Lowering::SILGenModule::emitEntryPoint(swift::SourceFile*) crtstuff.c:0:0
+#30 0x0000561040385386 swift::Lowering::SILGenModule::emitSourceFile(swift::SourceFile*) crtstuff.c:0:0
+#31 0x0000561040385ae4 swift::ASTLoweringRequest::evaluate(swift::Evaluator&, swift::ASTLoweringDescriptor) const (<toolchain>/usr/bin/swift-frontend+0x1bedae4)
+#32 0x00005610404ac997 swift::SimpleRequest<swift::ASTLoweringRequest, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>> (swift::ASTLoweringDescriptor), (swift::RequestFlags)17>::evaluateRequest(swift::ASTLoweringRequest const&, swift::Evaluator&) crtstuff.c:0:0
+#33 0x000056104038b08d swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
+#34 0x000056104038ae0c swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()) crtstuff.c:0:0
+#35 0x0000561040386592 swift::performASTLowering(swift::FileUnit&, swift::Lowering::TypeConverter&, swift::SILOptions const&, swift::IRGenOptions const*) (<toolchain>/usr/bin/swift-frontend+0x1bee592)
+#36 0x000056103f5e88b2 swift::performCompileStepsPostSema(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) (<toolchain>/usr/bin/swift-frontend+0xe508b2)
+#37 0x000056103f6079b1 withSemanticAnalysis(swift::CompilerInstance&, swift::FrontendObserver*, llvm::function_ref<bool (swift::CompilerInstance&)>, bool) FrontendTool.cpp:0:0
+#38 0x000056103f5f0e1d performCompile(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) FrontendTool.cpp:0:0
+#39 0x000056103f5ebfab swift::performFrontend(llvm::ArrayRef<char const*>, char const*, void*, swift::FrontendObserver*) (<toolchain>/usr/bin/swift-frontend+0xe53fab)
+#40 0x000056103f2196bb swift::mainEntry(int, char const**) (<toolchain>/usr/bin/swift-frontend+0xa816bb)
+#41 0x00007f024902a1ca __libc_start_call_main ./csu/../sysdeps/nptl/libc_start_call_main.h:74:3
+#42 0x00007f024902a28b call_init ./csu/../csu/libc-start.c:128:20
+#43 0x00007f024902a28b __libc_start_main ./csu/../csu/libc-start.c:347:5
+#44 0x000056103f218745 _start (<toolchain>/usr/bin/swift-frontend+0xa80745)
 ```
 
 ### Expected behavior
-The file compiles.
+The file compiles. `swiftc -typecheck r.swift` accepts it, with only a warning that the array is unused.
 
 ### Environment
 ```
@@ -204,9 +230,11 @@ Build config: +assertions
 Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Additional information
-- The stack dump is abridged: it stops after frame #20, the program arguments are left out, and paths are shortened.
-- Also crashes on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4 (there in IRGen).
-- Passing the closure to a generic parameter, `func f<V>(_: V) {}`, crashes the same way.
+- In the stack dump the program arguments are left out, paths are shortened, and the output after frame #44 is cut.
+- The 6.5.x snapshot of 2026-12-11 and the 6.4.x snapshot of 2026-12-18 fail with the same verification message. The Swift 6.4.4 release crashes too, with a segmentation fault in IRGen.
+- On the main snapshot, a struct with a stored property or a final class in place of the enum fails the same way.
+- Passing the closure to a generic parameter instead, `func f<V>(_: V) {}` and `f({ () throws(E) in })`, also crashes.
+- `[{ () throws(CancellationError) in }]` compiles too.
 - `let v: Any = { () throws(E) in }` compiles.
 - `[{ () throws(any Error) in }]` compiles.
 - https://github.com/swiftlang/swift/pull/95092 (for #92312) is in this main snapshot and does not cure this.
@@ -219,6 +247,14 @@ An AI agent drafted this report.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Stress test
+
+**Passed, after repair.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
+
+The title was garbled, the flag `-c` was not needed, the stack dump stopped before the frame that names the array literal, and the 6.4.x result was missing. A second fresh agent then found one sentence too broad (`CancellationError` compiles); it was narrowed and that case run on all four compilers. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
+
+Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/crash-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
 
 ### Filing record
 
