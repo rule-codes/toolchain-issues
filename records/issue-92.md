@@ -185,7 +185,7 @@ The region-based isolation checker of `swift-frontend` reports its own gap ("Ple
 
 ### Upstream action
 
-New issue
+Comment on swiftlang/swift#89953
 
 ### Crash signature
 
@@ -221,11 +221,12 @@ Read in part: swiftlang/swift#76205, #89947, #88627 (a closure capturing a local
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, open and closed, issues and pull requests: swiftlang/swift#89953 is the same problem; #87785 and #88627 are related and named in the comment.
+
 ### Minimal reproduction
 
 ```swift
-func run(_: sending (isolated Actor) -> ()) {}
-func f(x: Int) { run { _ in _ = x } }
+func f(x: Int) { { (_: sending (isolated Actor) -> ()) in } { _ in _ = x } }
 ```
 
 ```sh
@@ -245,46 +246,26 @@ main-snapshot-2026-12-11
 
 ### Upstream draft
 
-**Title:** Region checker reports "pattern that the region-based isolation checker does not understand" for a sending closure with an isolated parameter that captures a value
+A smaller program with the same ingredients (a closure literal with an `isolated` parameter, passed `sending`, capturing a value):
 
-### Description
-A closure literal with an `isolated` parameter, passed as a `sending` argument, that captures a value makes the region-based isolation checker give up.
-
-### Reproduction
 ```swift
-func run(_: sending (isolated Actor) -> ()) {}
-func f(x: Int) { run { _ in _ = x } }
+func f(x: Int) { { (_: sending (isolated Actor) -> ()) in } { _ in _ = x } }
 ```
 
-```sh
-swiftc -swift-version 6 r.swift
-```
-
-The output is
+`swiftc -swift-version 6 r.swift` gives
 
 ```
-r.swift:2:18: error: pattern that the region-based isolation checker does not understand how to check. Please file a bug [#RegionIsolation::RegionIsolationUnknownPattern]
+r.swift:1:18: error: pattern that the region-based isolation checker does not understand how to check. Please file a bug [#RegionIsolation::RegionIsolationUnknownPattern]
 ```
 
-### Expected behavior
-The code is accepted, or rejected with a diagnostic that says why.
+on the main snapshot of 2026-12-11 (Swift 6.6-dev, e1de4d705f1c0d5, x86_64 Linux), where the example in this issue also still fails. The one-line program fails the same way on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4.
 
-### Environment
-```
-Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
-Target: x86_64-unknown-linux-gnu
-Build config: +assertions
-```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
-
-### Additional information
-- The same on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4.
 - Without `sending` it compiles.
-- With no capture the error is `SendingRisksDataRace` instead.
-- A captured local `var`, and `isolated` with a concrete actor type, give the same error.
-- Related but different: #88627 (no `sending`; its example compiles on this snapshot).
+- Without the capture the error is `SendingRisksDataRace` instead. #87785 reports that error; its example with `sending` written on the parameter still gives it on the main snapshot.
+- A captured local `var`, or a concrete actor type after `isolated`, gives the same unknown-pattern error.
+- Related: #88627 (same message, no `sending`). On the main snapshot its example compiles with a `RegionIsolationCrossIsolationDataRace` warning; on Swift 6.4.4 it still gives this error.
 
-An AI agent drafted this report.
+An AI agent drafted this comment.
 
 ### Readiness
 
@@ -292,6 +273,14 @@ An AI agent drafted this report.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Stress test
+
+**Failed as a new report; passed as a comment on swiftlang/swift#89953.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
+
+As a new report it duplicates swiftlang/swift#89953 (open: same message, `sending`, an isolated closure that captures), so by section 3 of UPSTREAM-PROCEDURE.md only a comment may be filed: the text under Upstream draft. A shared root cause is inferred from the matching construct and was not shown in the compiler. The draft was rewritten as a comment and reduced twice, each time checked by a fresh agent; the last change was the program the last agent found, which was run on all four compilers. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
+
+Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
 
 ### Filing record
 

@@ -124,10 +124,12 @@ Read by title only: swiftlang/swift#91701, #95483, #9219, #52705, #80941. None i
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, open and closed, issues and pull requests: no duplicate found; swiftlang/swift#88641 (an open pull request) is named as possibly related.
+
 ### Minimal reproduction
 
 ```swift
-Int?(0).map(Int.init) as Int
+[Int.init] as Bool
 ```
 
 ```sh
@@ -147,14 +149,14 @@ main-snapshot-2026-12-11
 
 ### Upstream draft
 
-**Title:** "failed to produce diagnostic" for `Int?(0).map(Int.init) as Int`
+**Title:** "failed to produce diagnostic" for `[Int.init] as Bool`
 
 ### Description
-The mapped value is optional and is coerced to `Int`. Instead of saying so, the type checker fails to produce any diagnostic.
+An array literal containing a reference to an overloaded initializer is coerced to `Bool`. Instead of reporting an error about the code, the type checker fails to produce any diagnostic.
 
 ### Reproduction
 ```swift
-Int?(0).map(Int.init) as Int
+[Int.init] as Bool
 ```
 
 ```sh
@@ -164,11 +166,14 @@ swiftc r.swift
 The output is
 
 ```
-r.swift:1:23: error: failed to produce diagnostic for expression; please submit a bug report (https://swift.org/contributing/#reporting-bugs)
+r.swift:1:12: error: failed to produce diagnostic for expression; please submit a bug report (https://swift.org/contributing/#reporting-bugs)
+1 | [Int.init] as Bool
+  |            `- error: failed to produce diagnostic for expression; please submit a bug report (https://swift.org/contributing/#reporting-bugs)
+2 | 
 ```
 
 ### Expected behavior
-A diagnostic that names the mismatch, such as that the optional must be unwrapped.
+An error that names the problem, such as the type mismatch.
 
 ### Environment
 ```
@@ -179,9 +184,19 @@ Build config: +assertions
 Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Additional information
-- The same on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4.
-- With `Int.init(_:)` written out, the error is the expected `cannot convert value of type 'Int?' to specified type 'Int'`.
-- First seen with `withContiguousStorageIfAvailable { $0.first.map(Int.init) }` in a function returning `Int?`.
+- The same message appears with the 6.5.x snapshot of 2026-12-11 and with Swift 6.4.4.
+- Without the array literal, `Int.init as Bool` reports `no exact matches in reference to initializer`.
+- A user-declared overload does the same only with more code: with `func g() {}` and `func g() -> Int { 0 }`, `[g] as Bool` gives this message too.
+- First seen with this function, which gets the same message:
+
+```swift
+func first<C: Collection>(_ bytes: C) -> Int? where C.Element == UInt8 {
+    bytes.withContiguousStorageIfAvailable { $0.first.map(Int.init) }
+}
+```
+
+- `Int?(0).map(Int.init) as Int` gives the same message, while `Int?(0).map(Int.init(_:)) as Int` reports `cannot convert value of type 'Int?' to type 'Int' in coercion`.
+- Possibly related: #88641, an open pull request about this message for an overloaded function reference in argument position.
 
 An AI agent drafted this report.
 
@@ -191,6 +206,14 @@ An AI agent drafted this report.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Stress test
+
+**Passed, after repair.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
+
+`Optional`, `map` and the standard-library overload set were not needed, one quoted message was wrong and the output was cut. A second fresh agent reduced it again, to `[Int.init] as Bool`; a third fresh agent passed that. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
+
+Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
 
 ### Filing record
 
