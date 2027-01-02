@@ -137,7 +137,7 @@ main-snapshot-2026-12-11
 **Title:** SIL verification failure on a `throws(E)` closure literal inside an array literal
 
 ### Description
-A closure literal written with `throws(E)`, where `E` is an error type declared in the same file, such as an empty enum, crashes the compiler when it is an element of an array literal: the closure's SIL function fails verification during SIL generation.
+A closure literal written with `throws(E)`, where `E` is for example an empty enum, crashes the compiler when it is an element of an array literal: the closure's SIL function fails verification during SIL generation.
 
 ### Reproduction
 ```swift
@@ -234,7 +234,7 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 - The 6.5.x snapshot of 2026-12-11 and the 6.4.x snapshot of 2026-12-18 fail with the same verification message. The Swift 6.4.4 release crashes too, with a segmentation fault in IRGen.
 - On the main snapshot, a struct with a stored property or a final class in place of the enum fails the same way.
 - Passing the closure to a generic parameter instead, `func f<V>(_: V) {}` and `f({ () throws(E) in })`, also crashes.
-- `[{ () throws(CancellationError) in }]` compiles too.
+- `[{ () throws(CancellationError) in }]` compiles.
 - `let v: Any = { () throws(E) in }` compiles.
 - `[{ () throws(any Error) in }]` compiles.
 - https://github.com/swiftlang/swift/pull/95092 (for #92312) is in this main snapshot and does not cure this.
@@ -252,4 +252,4 @@ An AI agent drafted this report.
 
 Not filed.
 
-Stress test: 2027-01-02, fresh agents of rule.codes job 13143 (session start-13143-1798894942), passed. Each agent got only the draft and the posting requirements. Passed after repair. The title was garbled, the flag `-c` was not needed, the stack dump stopped before the frame that names the array literal, and the 6.4.x result was missing. A second fresh agent then found one sentence too broad (`CancellationError` compiles); it was narrowed and that case run on all four compilers. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4. Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/crash-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
+Stress test: 2027-01-02, fresh agents of rule.codes job 13143 (session start-13143-1798894942), passed. Each agent got only the draft and the posting requirements. Passed after repair. The title was garbled, the flag `-c` was not needed, the stack dump stopped before the frame that names the array literal, and the 6.4.x result was missing. A second fresh agent then found one sentence too broad (`CancellationError` compiles); it was narrowed and that case run on all four compilers. A third found the narrowed sentence still wrong (the crash also happens with `E` declared in another file or module), so it now names an example and no condition. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4. Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/crash-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
