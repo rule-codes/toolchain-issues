@@ -239,7 +239,7 @@ This is swift-DEVELOPMENT-SNAPSHOT-2026-12-11-a on Ubuntu 24.04, x86_64. The dep
 - On Linux the same crash occurs for `armv7em-none-none-eabi`, `aarch64-none-none-elf`, `x86_64-unknown-none-elf` and `wasm32-unknown-none-wasm`. The Linux toolchain has an Embedded `_Concurrency` only for `x86_64-unknown-linux-gnu`. I did not run this on macOS, where the toolchain has the module for more targets; going by the filter in `stdlib/public/Concurrency/CMakeLists.txt`, riscv32 is not one of them.
 - This is not the cause fixed for #94346, where `MainActor` was not declared; here the whole module is absent. The fix for that issue, #94525, was merged on 2026-12-15, after the newest published snapshot (2026-12-11), so I have not run a compiler that contains it. In the source of `main` at 6228f6664b2322eb531f7f50b416650618600585, `emitAsyncMainThreadStart` still asserts on the result of `getSwiftJobRun()`, which is null when the module is not loaded.
 - #89492 was the same missing diagnostic for an `async` function, and is fixed.
-- The stack dump is complete; only the toolchain's path is replaced by `<toolchain>`, and the backtracer's own output after it (the crashed thread, registers and images) is left out, as are the two warnings before it.
+- In the output above, the toolchain's path is replaced by `<toolchain>` and the build machine's path prefix before `swift/lib` is removed. Left out are the two warnings, the driver's line `error: compile command failed due to signal 6`, and the backtracer's own output after the stack dump (the crashed thread, registers and images).
 - An AI agent drafted this report and ran the commands in it.
 
 ### Readiness
