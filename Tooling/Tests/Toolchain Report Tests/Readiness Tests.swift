@@ -1,9 +1,10 @@
 import Foundation
 import Testing
+
 @testable import Toolchain_Report
 
-@Suite("Readiness")
-struct ReadinessTests {
+@Suite
+struct `Readiness Tests` {
     static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -38,7 +39,35 @@ struct ReadinessTests {
         let date = Readiness.snapshotDate("2026-10-22")!
         #expect(Readiness.ready.findings(report, on: date).map(\.description) == [])
         let filed = Readiness.filed.findings(report, on: date)
-        #expect(filed.allSatisfy { $0.field == .filing } && filed.count == 2)
+        #expect(filed.map(\.field) == [.filing, .filing, .draft])
+    }
+
+    static func filed(_ filing: String, saying sentence: String = "") throws -> [Report.Field?] {
+        let body = try fixture("complete.md")
+            .replacingOccurrences(of: "### Readiness", with: "\(sentence)\n\n### Readiness")
+            .replacingOccurrences(of: "### Filing record\n\n_No response_", with: "### Filing record\n\n\(filing)")
+        return Readiness.filed.findings(Report(body: body), on: Readiness.snapshotDate("2027-01-02")!).map(\.field)
+    }
+
+    static let link = "https://github.com/swiftlang/swift/issues/1"
+
+    @Test func `a passed stress test and a disclosed draft file without a yes`() throws {
+        let filing = "Stress test: 2027-01-02, a fresh agent, passed\n\(Self.link)"
+        #expect(try Self.filed(filing, saying: "An agent drafted this report.") == [])
+        #expect(try Self.filed(filing) == [.draft])
+    }
+
+    @Test func `the newest stress test decides`() throws {
+        let sentence = "An agent drafted this report."
+        let passed = "Stress test: 2027-01-02, a fresh agent, passed"
+        let failed = "Stress test: 2027-01-03, a fresh agent, failed: a duplicate"
+        #expect(try Self.filed("\(passed)\n\(failed)\n\(Self.link)", saying: sentence) == [.filing])
+        #expect(try Self.filed("\(failed)\n\(passed)\n\(Self.link)", saying: sentence) == [])
+    }
+
+    @Test func `only a yes of Coen's from before stress tests stays valid`() throws {
+        #expect(try Self.filed("Approved by Coen: 2026-12-30\n\(Self.link)") == [])
+        #expect(try Self.filed("Approved by Coen: 2027-01-02\n\(Self.link)") == [.filing, .draft])
     }
 
     @Test func `a field the issue leaves empty is read from its record`() throws {
@@ -62,8 +91,10 @@ struct ReadinessTests {
 
         let fixed = try Self.fixture("complete.md")
             .replacingOccurrences(of: "Cherry-pick request on the fixing pull request", with: "New issue")
-        #expect(Readiness.ready.findings(Report(body: fixed), on: Readiness.snapshotDate("2026-10-22")!)
-            .contains { $0.field == .action && $0.message.contains("fixed on main") })
+        #expect(
+            Readiness.ready.findings(Report(body: fixed), on: Readiness.snapshotDate("2026-10-22")!)
+                .contains { $0.field == .action && $0.message.contains("fixed on main") }
+        )
     }
 
     @Test func `a reopen request needs the bug still failing on main`() throws {
@@ -71,9 +102,10 @@ struct ReadinessTests {
         let reopen = try Self.fixture("complete.md")
             .replacingOccurrences(of: "Cherry-pick request on the fixing pull request", with: "Reopen request on a closed issue that still reproduces")
         #expect(Report(body: reopen).action == .reopen)
-        // The fixture's main row does not reproduce: nothing to reopen.
-        #expect(Readiness.ready.findings(Report(body: reopen), on: date)
-            .contains { $0.field == .action && $0.message.contains("nothing to reopen") })
+        #expect(
+            Readiness.ready.findings(Report(body: reopen), on: date)
+                .contains { $0.field == .action && $0.message.contains("nothing to reopen") }
+        )
     }
 
     @Test func `our own code and third-party imports never go upstream`() throws {
@@ -86,8 +118,8 @@ struct ReadinessTests {
     }
 }
 
-@Suite("Windows")
-struct WindowsTests {
+@Suite
+struct `Windows Tests` {
     static let date = Readiness.snapshotDate("2026-10-22")!
 
     @Test func `windows- names a swift.org Windows toolchain, and nothing else does`() {
@@ -106,10 +138,14 @@ struct WindowsTests {
     @Test func `a Windows toolchain installs from swift.org and runs as written`() {
         #expect(Platform.windowsInstall("windows-6.4.1") == "6.4.1")
         #expect(Platform.windowsInstall("windows-6.4") == "6.4.0")
-        #expect(Platform.windowsInstall("windows-main-snapshot-2026-10-17")
-            == "https://download.swift.org/development/windows10/swift-DEVELOPMENT-SNAPSHOT-2026-10-17-a/swift-DEVELOPMENT-SNAPSHOT-2026-10-17-a-windows10.exe")
-        #expect(Platform.windowsInstall("windows-6.4.x-snapshot-2026-10-17")
-            == "https://download.swift.org/swift-6.4.x-branch/windows10/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-10-17-a/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-10-17-a-windows10.exe")
+        #expect(
+            Platform.windowsInstall("windows-main-snapshot-2026-10-17")
+                == "https://download.swift.org/development/windows10/swift-DEVELOPMENT-SNAPSHOT-2026-10-17-a/swift-DEVELOPMENT-SNAPSHOT-2026-10-17-a-windows10.exe"
+        )
+        #expect(
+            Platform.windowsInstall("windows-6.4.x-snapshot-2026-10-17")
+                == "https://download.swift.org/swift-6.4.x-branch/windows10/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-10-17-a/swift-6.4.x-DEVELOPMENT-SNAPSHOT-2026-10-17-a-windows10.exe"
+        )
         #expect(Platform.windowsInstall("windows-latest") == nil)
         #expect(Platform.windowsInstall("6.4.1") == nil)
         #expect(Matrix.arguments(["xcrun", "swiftc", "-c", "{}"], on: "windows-6.4.1") == ["swiftc", "-c", "{}"])
@@ -128,38 +164,38 @@ struct WindowsTests {
 
     @Test func `the plan sends each toolchain to its runner`() {
         let lines = Platform.setup(["6.4.1", "windows-6.4.1", "xcode-27.2", "windows-latest"]).components(separatedBy: "\n")
-        #expect(lines == [
-            "macos=6.4.1,xcode-27.2,windows-latest",
-            "swiftly=6.4.1",
-            #"windows=[{"swift-version":"6.4.1","toolchain":"windows-6.4.1"}]"#,
-        ])
+        #expect(
+            lines == [
+                "macos=6.4.1,xcode-27.2,windows-latest",
+                "swiftly=6.4.1",
+                #"windows=[{"swift-version":"6.4.1","toolchain":"windows-6.4.1"}]"#,
+            ]
+        )
         #expect(Platform.setup([""]) == "macos=\nswiftly=\nwindows=[]")
     }
 
     @Test func `a complete Windows record is upstream-ready`() throws {
-        let report = Report(body: try ReadinessTests.fixture("windows.md"))
+        let report = Report(body: try `Readiness Tests`.fixture("windows.md"))
         #expect(Readiness.ready.findings(report, on: Self.date).map(\.description) == [])
         #expect(Reproduction(report: report)?.arguments == ["swiftc", "-parse-as-library", "-c", "repro.swift"])
     }
 
     @Test func `a Windows record is judged by its Windows rows`() throws {
-        let body = try ReadinessTests.fixture("windows.md")
-        // Without its Windows main row, the macOS main row does not stand in.
+        let body = try `Readiness Tests`.fixture("windows.md")
         let noMain = body.replacingOccurrences(of: "| windows-main-snapshot-2026-10-17 | Swift version 6.5-dev (LLVM 0000000, Swift 0000000) | reproduces |\n", with: "")
-        #expect(Readiness.ready.findings(Report(body: noMain), on: Self.date)
-            .contains { $0.field == .matrix && $0.message.contains("windows-main-snapshot") })
-        // The macOS main row says "does not reproduce"; that is no fix on main.
+        #expect(
+            Readiness.ready.findings(Report(body: noMain), on: Self.date)
+                .contains { $0.field == .matrix && $0.message.contains("windows-main-snapshot") }
+        )
         #expect(!Readiness.ready.findings(Report(body: body), on: Self.date).contains { $0.message.contains("fixed on main") })
-        // A Windows main row that does not reproduce is.
         let fixed = body.replacingOccurrences(of: "Swift 0000000) | reproduces |\n| 6.4.1", with: "Swift 0000000) | does not reproduce |\n| 6.4.1")
         #expect(Readiness.ready.findings(Report(body: fixed), on: Self.date).contains { $0.message.contains("fixed on main") })
-        // Reproducing on a toolchain the matrix shows only for macOS is rejected.
         let macOS = body.replacingOccurrences(of: "### Reproduces on\n\nwindows-6.4.1", with: "### Reproduces on\n\n6.4.1")
         #expect(Readiness.ready.findings(Report(body: macOS), on: Self.date).contains { $0.field == .reproducesOn })
     }
 
     @Test func `an incomplete Windows record is rejected`() throws {
-        let body = try ReadinessTests.fixture("windows.md")
+        let body = try `Readiness Tests`.fixture("windows.md")
             .replacingOccurrences(of: "requires: child overlaps previous child\n", with: "")
             .replacingOccurrences(of: "### Reproduces on\n\nwindows-6.4.1", with: "### Reproduces on\n\nwindows-latest")
         let findings = Readiness.ready.findings(Report(body: body), on: Self.date)
@@ -168,7 +204,6 @@ struct WindowsTests {
     }
 
     @Test func `a Windows crash is read from its CRLF output, without frame names`() {
-        // From rule-codes/recursion run 39540639205, job 119027714331.
         let output = [
             #"ASTScopeImpl verification error in source file 'D:\a\r\Carrier Laws Tests.swift':"#,
             "child overlaps previous child:",
@@ -190,8 +225,8 @@ struct WindowsTests {
     }
 }
 
-@Suite("Invocation")
-struct InvocationTests {
+@Suite
+struct `Invocation Tests` {
     @Test func `finds a command on PATH, and reports one that is not there`() throws {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())
         #expect(try Invocation(arguments: ["swift", "--version"], directory: directory).run().status == 0)
@@ -200,8 +235,8 @@ struct InvocationTests {
     }
 }
 
-@Suite("Edit")
-struct EditTests {
+@Suite
+struct `Edit Tests` {
     @Test func `proposes removals, largest first, and applies them`() {
         let source = """
             struct S {

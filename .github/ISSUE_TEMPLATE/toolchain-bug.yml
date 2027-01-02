@@ -2,8 +2,8 @@ name: Toolchain bug
 description: >
   A suspected bug in the Swift toolchain, SwiftPM, swift-format, swift-syntax,
   swift-foundation or Xcode. Every such bug is recorded here first and goes
-  upstream only once `issue-check` passes and Coen says yes. The procedure is
-  UPSTREAM-PROCEDURE.md at the repository root.
+  upstream only once `issue-check` passes and its draft passed a stress test.
+  The procedure is UPSTREAM-PROCEDURE.md at the repository root.
 labels: [upstream-candidate]
 body:
   - type: markdown
@@ -135,5 +135,5 @@ body:
     attributes:
       label: Filing record
       description: >
-        Filled only when filed: `Approved by Coen: <YYYY-MM-DD>` with his
-        words, and the upstream link.
+        One line per stress test, `Stress test: <YYYY-MM-DD>, <who>, passed`
+        or `failed` with the reason, and the upstream link once filed.

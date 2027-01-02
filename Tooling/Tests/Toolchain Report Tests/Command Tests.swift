@@ -32,10 +32,10 @@ import Testing
 
     @Test func `a record may run the program it builds`() throws {
         let command = "swiftc repro.swift -o repro && ./repro"
-        let body = try ReadinessTests.fixture("windows.md").replacingOccurrences(of: "swiftc -parse-as-library -c repro.swift", with: command)
-        #expect(Readiness.ready.findings(Report(body: body), on: WindowsTests.date).map(\.description) == [])
+        let body = try `Readiness Tests`.fixture("windows.md").replacingOccurrences(of: "swiftc -parse-as-library -c repro.swift", with: command)
+        #expect(Readiness.ready.findings(Report(body: body), on: `Windows Tests`.date).map(\.description) == [])
         let piped = body.replacingOccurrences(of: command, with: "swiftc repro.swift | tail")
-        #expect(Readiness.ready.findings(Report(body: piped), on: WindowsTests.date).contains { $0.field == .reproduction })
+        #expect(Readiness.ready.findings(Report(body: piped), on: `Windows Tests`.date).contains { $0.field == .reproduction })
     }
 
     #if !os(Windows)

@@ -1,6 +1,6 @@
 # Reporting a toolchain bug upstream
 
-A suspected bug in the Swift toolchain, SwiftPM, swift-format, swift-syntax, swift-foundation or Xcode is opened here first, with the "Toolchain bug" form, which applies `upstream-candidate`. `issue-check` alone grants `upstream-ready` and `upstream-filed`, and each filing also needs Coen's explicit yes. This page covers only what the tool can't judge. For everything else, run the tool: each finding says what is missing and how to supply it.
+A suspected bug in the Swift toolchain, SwiftPM, swift-format, swift-syntax, swift-foundation or Xcode is opened here first, with the "Toolchain bug" form, which applies `upstream-candidate`. `issue-check` alone grants `upstream-ready` and `upstream-filed`. A filing needs no yes of Coen's once its draft has passed a stress test (section 5), and it says that an agent drafted it. This page covers only what the tool can't judge. For everything else, run the tool: each finding says what is missing and how to supply it.
 
 The issue is for a person: what was found, what is wanted, what was decided and when it is done. The form's fields stand in `records/issue-<N>.md`, under the same headings. Run the tool at the root of the checkout: a field that the issue fills itself wins over the record's.
 
@@ -54,14 +54,18 @@ Search the owner's repository, open and closed, for issues and pull requests: us
 
 Give a fresh agent only the draft. It must reproduce the bug in an empty directory on the stated toolchain, then try to make it smaller. If it succeeds, take the smaller version, re-run the matrix and give the new draft to a new reviewer. Stop when a reviewer can't remove any *ingredient*: a declaration, field, call, attribute, cast, argument or flag. A respelling that removes nothing is adopted if it's shorter, but needs no further round.
 
-## 5. Gate, then Coen
+## 5. Gate, stress test, file
 
-Run `issue-check <N> --run` and add `upstream-ready` once it passes. Ask Coen about one filing at a time, with the draft and where it will go. File it exactly as drafted after his explicit yes, record `Approved by Coen: <date>` and the link in the record's **Filing record** in the same step, then add `upstream-filed`.
+Run `issue-check <N> --run` and add `upstream-ready` once it passes.
+
+Then stress-test the draft. It says in one plain sentence that an agent drafted it (`An agent drafted this report.`) and nowhere that a person wrote it. Give a fresh agent only the draft and let it attack it against the posting requirements of this page and of the swiftlang repository it goes to: its issue template, its CONTRIBUTING and any policy on contributions, read that day. The one requirement set aside is that a person writes it. Check again that no open or closed report covers it, that it reproduces on the newest test version and that the owner is right. Repair what fails and test again. A draft that changes after its test is tested again.
+
+Record each result in the record's **Filing record** on its own line, `Stress test: <YYYY-MM-DD>, <who>, passed` or `failed`, with the reason after it. The newest line counts. Once it says `passed`, file the draft exactly as written, add the link to the **Filing record** in the same step, then add `upstream-filed`. A filing approved before 2 January 2027 holds `Approved by Coen: <date>` instead and stays valid.
 
 ## Workarounds in someone else's package
 
-Treat a pull request to a third-party package the same as a filing: it needs the record and Coen's yes for that one pull request. It also qualifies only if the maintainers would want it without our compiler bug, because it is clearer, safer, faster or more correct. Show their test suite passing on every platform they support, from a fork (forking also needs Coen's yes). Use their pull-request template, and search their history for earlier discussion of the code. If it doesn't qualify, record the workaround on our issue and post nothing.
+A pull request to a third-party package needs the record and Coen's explicit yes for that one pull request; a stress test does not replace it. It also qualifies only if the maintainers would want it without our compiler bug, because it is clearer, safer, faster or more correct. Show their test suite passing on every platform they support, from a fork (forking also needs Coen's yes). Use their pull-request template, and search their history for earlier discussion of the code. If it doesn't qualify, record the workaround on our issue and post nothing.
 
 ## What the gate can't check
 
-The gate can't tell whether the routing argument is sound, whether the duplicate verdict is right, or whether the reviewer was really independent. Those rest on the record being honest, so every claim in it says whether it was observed (with the command) or inferred (and from what).
+The gate can't tell whether the routing argument is sound, whether the duplicate verdict is right, whether the reviewer was really independent, or whether the stress test was done as section 5 says. Those rest on the record being honest, so every claim in it says whether it was observed (with the command) or inferred (and from what).
