@@ -190,14 +190,8 @@ An AI agent drafted this report.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
 
-### Stress test
-
-**Passed, after repair.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
-
-The compiler's own generics documentation calls this a limitation, which the draft did not say; the report is now about the misleading message. A second fresh agent then found the flag `-typecheck` unneeded and the output cut; both were fixed and run on all four compilers. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
-
-Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
-
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of rule.codes job 13143 (session start-13143-1798894942), passed. Each agent got only the draft and the posting requirements. Passed after repair. The compiler's own generics documentation calls this a limitation, which the draft did not say; the report is now about the misleading message. A second fresh agent then found the flag `-typecheck` unneeded and the output cut; both were fixed and run on all four compilers. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4. Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.

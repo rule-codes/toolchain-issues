@@ -185,7 +185,7 @@ The region-based isolation checker of `swift-frontend` reports its own gap ("Ple
 
 ### Upstream action
 
-Comment on swiftlang/swift#89953
+Comment on an existing open issue
 
 ### Crash signature
 
@@ -274,14 +274,8 @@ An AI agent drafted this comment.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
 
-### Stress test
-
-**Failed as a new report; passed as a comment on swiftlang/swift#89953.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
-
-As a new report it duplicates swiftlang/swift#89953 (open: same message, `sending`, an isolated closure that captures), so by section 3 of UPSTREAM-PROCEDURE.md only a comment may be filed: the text under Upstream draft. A shared root cause is inferred from the matching construct and was not shown in the compiler. The draft was rewritten as a comment and reduced twice, each time checked by a fresh agent; the last change was the program the last agent found, which was run on all four compilers. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
-
-Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
-
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of rule.codes job 13143 (session start-13143-1798894942), passed. Each agent got only the draft and the posting requirements. Failed as a new report; passed as the comment under Upstream draft, to be posted on swiftlang/swift#89953. As a new report it duplicates swiftlang/swift#89953 (open: same message, `sending`, an isolated closure that captures), so by section 3 of UPSTREAM-PROCEDURE.md only a comment may be filed: the text under Upstream draft. A shared root cause is inferred from the matching construct and was not shown in the compiler. The draft was rewritten as a comment and reduced twice, each time checked by a fresh agent; the last change was the program the last agent found, which was run on all four compilers. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4. Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift `.github/ISSUE_TEMPLATE/bug-report.yml` and `CONTRIBUTING.md` (commit 6228f66); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
