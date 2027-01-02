@@ -89,14 +89,16 @@ Read by title only: swiftlang/swift#94379 (the same message from a `borrow` acce
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, issues and pull requests, open and closed, during the stress test. #94379 and #71708 read: other faults. Verdict: no duplicate found. File a new issue.
+
 ### Minimal reproduction
 
 ```swift
-func f(_ v: borrowing Bool) { if v {} }
+func f(v: borrowing Bool) { if v {} }
 ```
 
 ```sh
-swiftc -c r.swift
+swiftc r.swift
 ```
 
 ### Reproduces on
@@ -110,86 +112,186 @@ main-snapshot-2026-12-11
 - By hand: `if v {}` in place of the ternary. With `if copy v {}` it compiles.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. No ingredient could be removed.
 
+Stress test 2027-01-02: `-c` and the `_` label removed. Independent review: reproduced from the draft alone on 6.4.4, 6.5.x and main; nothing left to remove.
+
 ### Upstream draft
 
-**Title:** Compiler crash (ownership verification) when a borrowing Bool parameter is used as an if condition
+**Title:** Compiler crash ("Found ownership error?!") when a `borrowing Bool` parameter is used directly as a condition
 
 ### Description
-Using a `borrowing Bool` parameter as a condition stops the compiler in SILGen with `Found ownership error?!` (Swift 6.4.4: in SILGenCleanup).
+
+Using a `borrowing Bool` parameter directly as an `if` condition crashes the compiler with `Found ownership error?!`. On main and 6.5 it crashes in SILGen; Swift 6.4.4 crashes later, in `SILGenCleanup`.
+
+In the SIL printed below, the condition is copied while it still has its move-only wrapper (`%7 = copy_value %6 : $@moveOnly Bool`), and `struct_extract ... #Bool._value` is then applied to that owned, wrapped copy.
 
 ### Reproduction
+
+`r.swift`:
+
 ```swift
-func f(_ v: borrowing Bool) { if v {} }
+func f(v: borrowing Bool) { if v {} }
 ```
 
 ```sh
-swiftc -c r.swift
+swiftc r.swift
 ```
 
 ### Stack dump
-```
+
+```text
+error: compile command failed due to signal 6 (use -v to see invocation)
+Begin Error in Function: '$s1r1f1vySb_tF'
+Found an operand with a value that is not compatible with the operand's operand ownership kind map.
+Value:   %7 = copy_value %6 : $@moveOnly Bool            // user: %8
+Value Ownership Kind: owned
+Instruction:
+     %7 = copy_value %6 : $@moveOnly Bool         // user: %8
+->   %8 = struct_extract %7 : $@moveOnly Bool, #Bool._value
+Constraint: <Constraint Kind:guaranteed LifetimeConstraint:NonLifetimeEnding>
+End Error in Function: '$s1r1f1vySb_tF'
+// f(v:)
+// Isolation: unspecified
+sil hidden [ossa] @$s1r1f1vySb_tF : $@convention(thin) (Bool) -> () {
+// %0 "v"                                         // user: %1
+bb0(%0 : @noImplicitCopy $Bool):
+  %1 = copyable_to_moveonlywrapper [owned] %0     // user: %2
+  %2 = move_value [lexical] %1                    // user: %3
+  %3 = mark_unresolved_non_copyable_value [no_consume_or_assign] %2 // users: %6, %4
+  debug_value %3, let, name "v", argno 1          // id: %4
+  %5 = tuple ()
+  %6 = begin_borrow %3                            // user: %7
+  %7 = copy_value %6                              // user: %8
+  %8 = struct_extract %7, #Bool._value
+
+bb1:
+
+bb2:
+} // end sil function '$s1r1f1vySb_tF'
+
 Found ownership error?!
 <unknown>:0: error: fatal error encountered during compilation; please submit a bug report (https://swift.org/contributing/#reporting-bugs)
 <unknown>:0: note: triggering standard assertion failure routine
 Please submit a bug report (https://swift.org/contributing/#reporting-bugs) and include the crash backtrace.
 Stack dump:
+0.	Program arguments: <toolchain>/usr/bin/swift-frontend -frontend -c -primary-file r.swift -target x86_64-unknown-linux-gnu -disable-objc-interop -no-color-diagnostics -Xcc -fno-color-diagnostics -empty-abi-descriptor -no-auto-bridging-header-chaining -module-name r -in-process-plugin-server-path <toolchain>/usr/lib/swift/host/libSwiftInProcPluginServer.so -plugin-path <toolchain>/usr/lib/swift/host/plugins -plugin-path <toolchain>/usr/local/lib/swift/host/plugins -o /tmp/TemporaryDirectory.4ict0d/r-1.o
 1.	Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 2.	Compiling with effective version 5.10
 3.	While evaluating request ASTLoweringRequest(Lowering AST to SIL for file "r.swift")
-4.	While silgen visitDecl 'f(_:)' (at r.swift:1:1)
-5.	While silgen emitFunction SIL function "@$s1r1fyySbF".
- for 'f(_:)' (at r.swift:1:1)
- #0 0x0000563574a0dbfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
- #1 0x0000563574a0aae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
- #2 0x0000563574a0e9ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
- #3 0x00007f882d045330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
- #4 0x00007f882d09e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
- #5 0x00007f882d09e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
- #6 0x00007f882d09e8fc pthread_kill ./nptl/pthread_kill.c:89:10
- #7 0x00007f882d04527e raise ./signal/../sysdeps/posix/raise.c:27:6
- #8 0x00007f882d0288ff abort ./stdlib/abort.c:81:7
- #9 0x000056356c16cd0e (<toolchain>/usr/bin/swift-frontend+0x100cd0e)
-#10 0x000056357494e026 llvm::report_fatal_error(llvm::Twine const&, bool) (<toolchain>/usr/bin/swift-frontend+0x97ee026)
-#11 0x000056357494df16 (<toolchain>/usr/bin/swift-frontend+0x97edf16)
-#12 0x000056356cd2ca5d (<toolchain>/usr/bin/swift-frontend+0x1bcca5d)
-#13 0x000056356cce1b46 swift::SILInstruction::verifyOperandOwnership(swift::SILAddressConventions*) const (<toolchain>/usr/bin/swift-frontend+0x1b81b46)
-#14 0x000056356bc00986 swift::SILBuilder::insertImpl(swift::SILInstruction*) crtstuff.c:0:0
-#15 0x000056356bfab5d9 swift::SILBuilder::createStructExtract(swift::SILLocation, swift::SILValue, swift::VarDecl*, swift::SILType, swift::ValueOwnershipKind) crtstuff.c:0:0
-#16 0x000056356bfab4e4 swift::SILBuilder::createStructExtract(swift::SILLocation, swift::SILValue, swift::VarDecl*) crtstuff.c:0:0
-#17 0x000056356cdecd9a swift::Lowering::SILGenFunction::emitUnwrapIntegerResult(swift::SILLocation, swift::SILValue) crtstuff.c:0:0
-#18 0x000056356cd8ebbc swift::Lowering::SILGenFunction::emitStmtCondition(llvm::MutableArrayRef<swift::StmtConditionElement>, swift::Lowering::JumpDest, swift::Stmt*, swift::ProfileCounter, swift::ProfileCounter) crtstuff.c:0:0
-#19 0x000056356ce77183 swift::ASTVisitor<(anonymous namespace)::StmtEmitter, void, void, void, void, void, void>::visit(swift::Stmt*) SILGenStmt.cpp:0:0
-#20 0x000056356ce7d2c8 (anonymous namespace)::StmtEmitter::visitBraceStmt(swift::BraceStmt*) SILGenStmt.cpp:0:0
-#21 0x000056356ce7507d swift::Lowering::SILGenFunction::emitStmt(swift::Stmt*) crtstuff.c:0:0
-#22 0x000056356cde7c53 swift::Lowering::SILGenFunction::emitFunction(swift::FuncDecl*) crtstuff.c:0:0
-#23 0x000056356cd47879 swift::Lowering::SILGenModule::emitFunctionDefinition(swift::SILDeclRef, swift::SILFunction*) crtstuff.c:0:0
-#24 0x000056356cd49076 swift::Lowering::SILGenModule::emitOrDelayFunction(swift::SILDeclRef) crtstuff.c:0:0
-#25 0x000056356cd46004 swift::Lowering::SILGenModule::emitFunction(swift::FuncDecl*) crtstuff.c:0:0
-#26 0x000056356cd4d454 swift::Lowering::SILGenModule::emitSourceFile(swift::SourceFile*) crtstuff.c:0:0
-#27 0x000056356cd4dae4 swift::ASTLoweringRequest::evaluate(swift::Evaluator&, swift::ASTLoweringDescriptor) const (<toolchain>/usr/bin/swift-frontend+0x1bedae4)
-#28 0x000056356ce74997 swift::SimpleRequest<swift::ASTLoweringRequest, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>> (swift::ASTLoweringDescriptor), (swift::RequestFlags)17>::evaluateRequest(swift::ASTLoweringRequest const&, swift::Evaluator&) crtstuff.c:0:0
-#29 0x000056356cd5308d swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
-#30 0x000056356cd52e0c swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()) crtstuff.c:0:0
-#31 0x000056356cd4e592 swift::performASTLowering(swift::FileUnit&, swift::Lowering::TypeConverter&, swift::SILOptions const&, swift::IRGenOptions const*) (<toolchain>/usr/bin/swift-frontend+0x1bee592)
-#32 0x000056356bfb08b2 swift::performCompileStepsPostSema(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) (<toolchain>/usr/bin/swift-frontend+0xe508b2)
+4.	While silgen visitDecl 'f(v:)' (at r.swift:1:1)
+5.	While silgen emitFunction SIL function "@$s1r1f1vySb_tF".
+ for 'f(v:)' (at r.swift:1:1)
+ #0 0x000055d656862bfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
+ #1 0x000055d65685fae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
+ #2 0x000055d6568639ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
+ #3 0x00007f4698c45330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
+ #4 0x00007f4698c9e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
+ #5 0x00007f4698c9e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
+ #6 0x00007f4698c9e8fc pthread_kill ./nptl/pthread_kill.c:89:10
+ #7 0x00007f4698c4527e raise ./signal/../sysdeps/posix/raise.c:27:6
+ #8 0x00007f4698c288ff abort ./stdlib/abort.c:81:7
+ #9 0x000055d64dfc1d0e (<toolchain>/usr/bin/swift-frontend+0x100cd0e)
+#10 0x000055d6567a3026 llvm::report_fatal_error(llvm::Twine const&, bool) (<toolchain>/usr/bin/swift-frontend+0x97ee026)
+#11 0x000055d6567a2f16 (<toolchain>/usr/bin/swift-frontend+0x97edf16)
+#12 0x000055d64eb81a5d (<toolchain>/usr/bin/swift-frontend+0x1bcca5d)
+#13 0x000055d64eb36b46 swift::SILInstruction::verifyOperandOwnership(swift::SILAddressConventions*) const (<toolchain>/usr/bin/swift-frontend+0x1b81b46)
+#14 0x000055d64da55986 swift::SILBuilder::insertImpl(swift::SILInstruction*) crtstuff.c:0:0
+#15 0x000055d64de005d9 swift::SILBuilder::createStructExtract(swift::SILLocation, swift::SILValue, swift::VarDecl*, swift::SILType, swift::ValueOwnershipKind) crtstuff.c:0:0
+#16 0x000055d64de004e4 swift::SILBuilder::createStructExtract(swift::SILLocation, swift::SILValue, swift::VarDecl*) crtstuff.c:0:0
+#17 0x000055d64ec41d9a swift::Lowering::SILGenFunction::emitUnwrapIntegerResult(swift::SILLocation, swift::SILValue) crtstuff.c:0:0
+#18 0x000055d64ebe3bbc swift::Lowering::SILGenFunction::emitStmtCondition(llvm::MutableArrayRef<swift::StmtConditionElement>, swift::Lowering::JumpDest, swift::Stmt*, swift::ProfileCounter, swift::ProfileCounter) crtstuff.c:0:0
+#19 0x000055d64eccc183 swift::ASTVisitor<(anonymous namespace)::StmtEmitter, void, void, void, void, void, void>::visit(swift::Stmt*) SILGenStmt.cpp:0:0
+#20 0x000055d64ecd22c8 (anonymous namespace)::StmtEmitter::visitBraceStmt(swift::BraceStmt*) SILGenStmt.cpp:0:0
+#21 0x000055d64ecca07d swift::Lowering::SILGenFunction::emitStmt(swift::Stmt*) crtstuff.c:0:0
+#22 0x000055d64ec3cc53 swift::Lowering::SILGenFunction::emitFunction(swift::FuncDecl*) crtstuff.c:0:0
+#23 0x000055d64eb9c879 swift::Lowering::SILGenModule::emitFunctionDefinition(swift::SILDeclRef, swift::SILFunction*) crtstuff.c:0:0
+#24 0x000055d64eb9e076 swift::Lowering::SILGenModule::emitOrDelayFunction(swift::SILDeclRef) crtstuff.c:0:0
+#25 0x000055d64eb9b004 swift::Lowering::SILGenModule::emitFunction(swift::FuncDecl*) crtstuff.c:0:0
+#26 0x000055d64eba2454 swift::Lowering::SILGenModule::emitSourceFile(swift::SourceFile*) crtstuff.c:0:0
+#27 0x000055d64eba2ae4 swift::ASTLoweringRequest::evaluate(swift::Evaluator&, swift::ASTLoweringDescriptor) const (<toolchain>/usr/bin/swift-frontend+0x1bedae4)
+#28 0x000055d64ecc9997 swift::SimpleRequest<swift::ASTLoweringRequest, std::unique_ptr<swift::SILModule, std::default_delete<swift::SILModule>> (swift::ASTLoweringDescriptor), (swift::RequestFlags)17>::evaluateRequest(swift::ASTLoweringRequest const&, swift::Evaluator&) crtstuff.c:0:0
+#29 0x000055d64eba808d swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'())::'lambda'()::operator()() const crtstuff.c:0:0
+#30 0x000055d64eba7e0c swift::ASTLoweringRequest::OutputType swift::Evaluator::getResultUncached<swift::ASTLoweringRequest, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()>(swift::ASTLoweringRequest const&, swift::ASTLoweringRequest::OutputType swift::evaluateOrFatal<swift::ASTLoweringRequest>(swift::Evaluator&, swift::ASTLoweringRequest)::'lambda'()) crtstuff.c:0:0
+#31 0x000055d64eba3592 swift::performASTLowering(swift::FileUnit&, swift::Lowering::TypeConverter&, swift::SILOptions const&, swift::IRGenOptions const*) (<toolchain>/usr/bin/swift-frontend+0x1bee592)
+#32 0x000055d64de058b2 swift::performCompileStepsPostSema(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) (<toolchain>/usr/bin/swift-frontend+0xe508b2)
+#33 0x000055d64de249b1 withSemanticAnalysis(swift::CompilerInstance&, swift::FrontendObserver*, llvm::function_ref<bool (swift::CompilerInstance&)>, bool) FrontendTool.cpp:0:0
+#34 0x000055d64de0de1d performCompile(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) FrontendTool.cpp:0:0
+#35 0x000055d64de08fab swift::performFrontend(llvm::ArrayRef<char const*>, char const*, void*, swift::FrontendObserver*) (<toolchain>/usr/bin/swift-frontend+0xe53fab)
+#36 0x000055d64da366bb swift::mainEntry(int, char const**) (<toolchain>/usr/bin/swift-frontend+0xa816bb)
+#37 0x00007f4698c2a1ca __libc_start_call_main ./csu/../sysdeps/nptl/libc_start_call_main.h:74:3
+#38 0x00007f4698c2a28b call_init ./csu/../csu/libc-start.c:128:20
+#39 0x00007f4698c2a28b __libc_start_main ./csu/../csu/libc-start.c:347:5
+#40 0x000055d64da35745 _start (<toolchain>/usr/bin/swift-frontend+0xa80745)
+
+*** Signal 6: Backtracing from 0x7f4698d2716d... done ***
+
+*** Program crashed: Aborted at 0x00007f4698d2716d ***
+
+Platform: x86_64 Linux (Ubuntu 24.04.5 LTS)
+
+Thread 0 "swift-frontend" crashed:
+
+0  0x00007f4698d2716d syscall + 29 in libc.so.6 at ./misc/../sysdeps/unix/sysv/linux/x86_64/syscall.S:38
+
+
+Registers:
+
+rax 0x0000000000000000  0
+rdx 0x0000000000000006  6
+rcx 0x00007f4698d2716d  48 3d 01 f0 ff ff 73 01 c3 48 8b 0d 7b bc 0d 00  H=·ðÿÿs·ÃH··{¼··
+rbx 0x0000000000000006  6
+rsi 0x0000000000007b29  31529
+rdi 0x0000000000007b29  31529
+rbp 0x0000000000007b29  31529
+rsp 0x000055d6629e8498  d6 39 86 56 d6 55 00 00 00 00 00 00 00 00 00 00  Ö9·VÖU··········
+ r8 0x0000000000000000  0
+ r9 0x0000000000000000  0
+r10 0x000055d6629e8730  06 00 00 00 00 00 00 00 fa ff ff ff 00 00 00 00  ········úÿÿÿ····
+r11 0x0000000000000246  582
+r12 0x0000000000000006  6
+r13 0x000055d662d4d690  38 66 16 58 d6 55 00 00 01 00 00 00 00 00 00 00  8f·XÖU··········
+r14 0x0000000000000016  22
+r15 0x000055d6629e8548  ff ff ff 7f fe ff ff ff 00 00 00 00 00 00 00 00  ÿÿÿ·þÿÿÿ········
+rip 0x00007f4698d2716d  48 3d 01 f0 ff ff 73 01 c3 48 8b 0d 7b bc 0d 00  H=·ðÿÿs·ÃH··{¼··
+
+rflags 0x0000000000000246  ZF PF
+
+cs 0x0033  fs 0x0000  gs 0x0000
+
+
+Images (10 omitted):
+
+0x00007f4698c00000–0x00007f4698dafcb9 36332baa6d9a6dea0fc8a69c4fabb902da2741ed libc.so.6 /usr/lib/x86_64-linux-gnu/libc.so.6
+
+Backtrace took 0.04s
 ```
 
 ### Expected behavior
-The code compiles, or is rejected with a diagnostic that asks for `copy`.
+
+The code compiles. The condition only reads `v`, and other reads of it compile without a `copy`: `if !v {}` and `switch v { case true: break; case false: break }`.
 
 ### Environment
+
 ```
 Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
 Target: x86_64-unknown-linux-gnu
 Build config: +assertions
 ```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
+
+Main development snapshot of 2026-12-11, Ubuntu 24.04, x86_64.
+
+It also crashes with:
+
+- the 6.5 development snapshot of 2026-12-11: `Swift version 6.5-dev (LLVM a100509213461dd, Swift 76453fdde1c598a)`
+- the release Swift 6.4.4: `Swift version 6.4.4 (swift-6.4.4-RELEASE)`
 
 ### Additional information
-- The stack dump is abridged: it stops after frame #32, the program arguments are left out and paths are shortened.
-- Also crashes on the 6.5.x snapshot of 2026-12-11 and on Swift 6.4.4.
-- With `if copy v {}` it compiles.
-- #94379 has the same message with another trigger (a `borrow` accessor).
+
+- `while v {}`, `repeat {} while v`, `guard v else { return }`, `v ? 1 : 2` and `if self {}` in a `borrowing` method of an extension of `Bool` crash with the same message.
+- Workaround: `if copy v {}` compiles. So does the original code with `consuming` or no modifier in place of `borrowing`.
+- For `switch v`, SILGen emits `moveonlywrapper_to_copyable [guaranteed]` on the borrowed value before the `struct_extract`, and makes no copy.
+- #94379 reports the same message for a `borrow` accessor called on a `~Copyable` temporary. Its author says that main compiles that case; this one still crashes on main.
+- In the stack dump, the toolchain's install path is replaced by `<toolchain>`; nothing else is changed.
+- An AI agent drafted this report.
 
 ### Readiness
 
@@ -200,4 +302,6 @@ Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. Each agent got only the draft. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guides as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. It failed as first drafted (abridged dump without the verifier's message, no statement that an agent drafted it). Repaired; a second fresh agent replaced the dump and passed it.

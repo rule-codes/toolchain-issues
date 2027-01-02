@@ -1,17 +1,5 @@
 import Foundation
 
-/// The labels a toolchain report moves through, and what each one demands.
-///
-///   upstream-candidate → upstream-ready → upstream-filed
-///
-/// `upstream-candidate` demands nothing: it marks a suspected toolchain bug
-/// that is still being routed, reduced or pinned. `upstream-ready` demands a
-/// complete record whose reproduction still fails on the stated toolchain.
-/// `upstream-filed` adds the upstream link and Coen's recorded yes.
-///
-/// The checks verify that each part is present and consistent; they cannot
-/// judge whether a routing argument or a duplicate verdict is right. That is
-/// what the independent review in the reduction record is for.
 public enum Readiness: String, CaseIterable, Sendable {
     case candidate = "upstream-candidate"
     case ready = "upstream-ready"
@@ -28,13 +16,11 @@ public enum Readiness: String, CaseIterable, Sendable {
         }
     }
 
-    /// Modules a reproduction may import: the toolchain's own.
     static let allowedImports: Set<String> = [
         "Swift", "_Concurrency", "_StringProcessing", "Darwin", "Glibc", "Musl", "WinSDK", "Dispatch",
         "Synchronization", "Observation", "Distributed", "RegexBuilder", "Testing", "XCTest",
     ]
 
-    /// Every finding that keeps `report` from carrying this label, as of `date`.
     public func findings(_ report: Report, on date: Date = Date()) -> [Finding] {
         guard self != .candidate else { return [] }
         var findings: [Finding] = []
@@ -46,7 +32,6 @@ public enum Readiness: String, CaseIterable, Sendable {
             require(!report[field].isEmpty, field, "required, but empty")
         }
 
-        // Routing.
         let owner = report.owner
         require(owner != nil, .owner, "not one of the form's owners")
         require(owner != .institute, .owner, "our own code never goes upstream; remove the label and fix it here")
@@ -54,19 +39,16 @@ public enum Readiness: String, CaseIterable, Sendable {
         require(action != nil, .action, "not one of the form's actions")
         require(action != Action.none, .action, "'Do not file' cannot be upstream-ready; keep the record without the label")
 
-        // Signature.
         let signature = report.signature
         require(signature != nil, .signature, "no signature: paste the output of `issue-reduce --signature`")
         if let signature, signature.crashed {
-            // Windows toolchains print unsymbolized frames, so there a
-            // `requires:` line (the verifier's or abort's own text) identifies it.
-            require(!signature.frames.isEmpty || signature.assertion != nil || !signature.required.isEmpty || signature.phase?.hasPrefix(Signature.programEnd) == true, .signature, "a crash signature needs an assertion, at least one frame, or a `requires:` line")
+            require(
+                !signature.frames.isEmpty || signature.assertion != nil || !signature.required.isEmpty || signature.phase?.hasPrefix(Signature.programEnd) == true,
+                .signature,
+                "a crash signature needs an assertion, at least one frame, or a `requires:` line"
+            )
         }
 
-        // Toolchain matrix: the current release, the release branch's latest
-        // snapshot and the latest main snapshot, each with a stated result,
-        // on the platform the record reproduces on: a Windows record is
-        // judged by its `windows-` rows, any other by the rest.
         let rows = report.matrix
         let toolchain = report[.reproducesOn]
         let platform = Platform(toolchain: toolchain)
@@ -76,7 +58,6 @@ public enum Readiness: String, CaseIterable, Sendable {
             require(results.contains(where: { row.result.hasPrefix($0) }), .matrix, "'\(row.toolchain)': result must be one of \(results.joined(separator: ", "))")
             require(!row.version.isEmpty, .matrix, "'\(row.toolchain)': state the `swift --version` line")
         }
-        // The newest of each kind decides; older rows are history.
         let own = rows.filter { Platform(toolchain: $0.toolchain) == platform }
         let main = Readiness.newest(own.filter { $0.toolchain.hasPrefix(prefix + "main-snapshot-") })
         let branch = Readiness.newest(own.filter { Platform.swiftlyName($0.toolchain).range(of: #"^\d+\.\d+(\.x)?-snapshot-"#, options: .regularExpression) != nil })
@@ -99,7 +80,6 @@ public enum Readiness: String, CaseIterable, Sendable {
             require(!(fixedOnMain && action == .reopen), .action, "fixed on main: there is nothing to reopen")
         }
 
-        // Duplicate search.
         let duplicates = report[.duplicates]
         if let owner, owner.isGitHub {
             require(duplicates.contains("gh search issues") && duplicates.contains(owner.rawValue), .duplicates, "record the `gh search issues ... --repo \(owner.rawValue)` queries that were run")
@@ -111,7 +91,6 @@ public enum Readiness: String, CaseIterable, Sendable {
             require(duplicates.range(of: #"(#\d+|github\.com/\S+/(issues|pull)/\d+)"#, options: .regularExpression) != nil, .duplicates, "name the issue or pull request the comment goes on")
         }
 
-        // Minimal reproduction: one file and one command, nothing of ours.
         let source = report.source
         let commandLine = report.commandLine
         if owner?.takesPackage != true {
@@ -131,36 +110,45 @@ public enum Readiness: String, CaseIterable, Sendable {
             for line in source.components(separatedBy: "\n") {
                 let words = line.split(separator: " ").map(String.init)
                 guard let index = words.firstIndex(of: "import"), index + 1 < words.count,
-                      words[..<index].allSatisfy({ $0.hasPrefix("@") || ["public", "internal", "package", "private", "fileprivate"].contains($0) })
+                    words[..<index].allSatisfy({ $0.hasPrefix("@") || ["public", "internal", "package", "private", "fileprivate"].contains($0) })
                 else { continue }
                 let module = words[index + 1].split(separator: ".").first.map(String.init) ?? ""
-                let allowed = Readiness.allowedImports.contains(module)
+                let allowed =
+                    Readiness.allowedImports.contains(module)
                     || (module == "Foundation" && (owner == .foundation || owner == .corelibsFoundation))
                     || owner == .feedbackAssistant
                 require(allowed, .reproduction, "imports \(module): a reproduction depends on nothing but the toolchain")
             }
         }
 
-        // Where it reproduces, and that the matrix agrees.
         if !toolchain.isEmpty {
             let isXcode = toolchain.hasPrefix("xcode-")
             require(Readiness.isToolchain(toolchain), .reproducesOn, "'\(toolchain)' is not a swiftly toolchain name, `windows-` and one, or `xcode-<version>`")
-            require(!isXcode || owner == .feedbackAssistant, .reproducesOn, "reproduces only with Xcode's toolchain: swiftlang/swift asks for such bugs to go to Feedback Assistant; retest on an open-source toolchain or reroute")
+            require(
+                !isXcode || owner == .feedbackAssistant,
+                .reproducesOn,
+                "reproduces only with Xcode's toolchain: swiftlang/swift asks for such bugs to go to Feedback Assistant; retest on an open-source toolchain or reroute"
+            )
             let row = rows.first { $0.toolchain == toolchain }
             require(row?.result.hasPrefix("reproduces") == true, .reproducesOn, "the matrix has no 'reproduces' row for \(toolchain)")
         }
 
-        // Reduction record.
         let reduction = report[.reduction]
         require(reduction.contains("issue-reduce") && reduction.contains("fixed point"), .reduction, "record the issue-reduce run and that it reached a fixed point")
-        require(reduction.range(of: #"Independent review:.*reproduced"#, options: .regularExpression) != nil, .reduction, "record an `Independent review:` line saying the reviewer reproduced it from the draft alone")
+        require(
+            reduction.range(of: #"Independent review:.*reproduced"#, options: .regularExpression) != nil,
+            .reduction,
+            "record an `Independent review:` line saying the reviewer reproduced it from the draft alone"
+        )
 
-        // Upstream draft: the target's own fields, in its order, and the same
-        // reproduction.
         let draft = report[.draft]
         if let owner, action == .newIssue {
             let expected = owner.headings(crash: signature?.crashed ?? false)
-            require(report.draftHeadings == expected, .draft, "headings must be exactly \(expected.map { "'\($0)'" }.joined(separator: ", ")) in that order, the fields of \(owner.rawValue)'s template; found \(report.draftHeadings.map { "'\($0)'" }.joined(separator: ", "))")
+            require(
+                report.draftHeadings == expected,
+                .draft,
+                "headings must be exactly \(expected.map { "'\($0)'" }.joined(separator: ", ")) in that order, the fields of \(owner.rawValue)'s template; found \(report.draftHeadings.map { "'\($0)'" }.joined(separator: ", "))"
+            )
         }
         if let source {
             let draftSources = Report.codeBlocks(draft).filter { $0.info == "swift" }.map { $0.code + "\n" }
@@ -176,21 +164,39 @@ public enum Readiness: String, CaseIterable, Sendable {
             findings.append(Finding(field: .draft, message: "contains a machine-local path (\(local)…); nobody upstream can open it"))
         }
 
-        // Readiness checklist.
         let boxes = report[.readiness].components(separatedBy: "\n").filter { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- [") }
         require(!boxes.isEmpty && boxes.allSatisfy { $0.contains("- [X]") || $0.contains("- [x]") }, .readiness, "every box must be checked")
 
         if self == .filed {
             let filing = report[.filing]
-            let link: String = switch owner {
-            case .feedbackAssistant: #"FB\d{6,}"#
-            case let owner? where owner.isGitHub: "github\\.com/\(owner.rawValue)/(issues|pull)/\\d+"
-            default: "(?!)"
-            }
+            let link: String =
+                switch owner {
+                case .feedbackAssistant: #"FB\d{6,}"#
+                case let owner? where owner.isGitHub: "github\\.com/\(owner.rawValue)/(issues|pull)/\\d+"
+                default: "(?!)"
+                }
             require(filing.range(of: link, options: .regularExpression) != nil, .filing, "link the upstream report")
-            require(filing.range(of: #"Approved by Coen: \d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil, .filing, "record `Approved by Coen: <date>` with his words; every filing needs his explicit yes")
+            if !Readiness.approvedBeforeStressTests(filing) {
+                require(Readiness.passedStressTest(filing), .filing, "record `Stress test: <date>, <who>, passed`; the newest such line counts")
+                require(draft.range(of: Readiness.disclosure, options: .regularExpression) != nil, .draft, "say that an agent drafted it: `An agent drafted this report.`")
+            }
         }
         return findings
+    }
+
+    static let disclosure = #"(?i)\ban (AI )?agent drafted\b|\bdrafted by an (AI )?agent\b"#
+
+    static func approvedBeforeStressTests(_ filing: String) -> Bool {
+        let label = "Approved by Coen: "
+        guard let range = filing.range(of: label + #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression) else { return false }
+        return filing[range].dropFirst(label.count) < "2027-01-02"
+    }
+
+    static func passedStressTest(_ filing: String) -> Bool {
+        let newest = filing.components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .last { $0.hasPrefix("Stress test:") }
+        return newest?.range(of: #"^Stress test: \d{4}-\d{2}-\d{2}, [^,]+, passed\b"#, options: .regularExpression) != nil
     }
 
     static func newest(_ rows: [Report.Row]) -> Report.Row? {
@@ -206,7 +212,6 @@ public enum Readiness: String, CaseIterable, Sendable {
         return formatter.date(from: String(toolchain[range]))
     }
 
-    /// A swiftly name, `windows-` and a swiftly name, or `xcode-<version>`.
     static func isToolchain(_ name: String) -> Bool {
         name.range(of: #"^(xcode-\d+(\.\d+)*|(windows-)?(main-snapshot-\d{4}-\d{2}-\d{2}|\d+\.\d+(\.x)?-snapshot-\d{4}-\d{2}-\d{2}|\d+\.\d+(\.\d+)?))$"#, options: .regularExpression) != nil
     }

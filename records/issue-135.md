@@ -54,7 +54,7 @@ swiftlang/swift (compiler, standard library, runtime, SourceKit)
 
 ### Upstream action
 
-New issue
+Comment on an existing open issue
 
 ### Crash signature
 
@@ -90,28 +90,19 @@ Terms: `"conformances should be in the same module" SendableMetatype`; `compareC
 
 No result. The earlier record found swiftlang/swift#44307 (2016, closed) for the assertion text, not compared.
 
-Verdict: no duplicate found. File a new issue.
+Searched again on 2027-01-02: the open pull request swiftlang/swift#92560 ("Discover inherited Sendable conformances on demand") replaces this assertion and graduates the known crasher `extension Hasher: Sendable {}`; the earlier search had missed it. Its diff was read, not built.
+
+Verdict: an open pull request covers the fault. No new issue; the draft is a comment on #92560.
 
 ### Minimal reproduction
 
-Two files.
-
-`A.swift`:
-
 ```swift
-@frozen public enum C {}
-```
-
-`B.swift`:
-
-```swift
-import A
 protocol P: SendableMetatype {}
-extension C: P {}
+extension Hasher: P {}
 ```
 
 ```sh
-swiftc -emit-module A.swift && swiftc -typecheck B.swift -I .
+swiftc r.swift
 ```
 
 ### Reproduces on
@@ -124,94 +115,46 @@ main-snapshot-2026-12-11
 - `issue-reduce` does not apply to two modules; reduced by hand and in review to a fixed point: the initializer, `public` in the second file, the module names, the output path and `-swift-version 6` removed.
 - Independent review: reproduced on main-snapshot-2026-12-11 from the draft alone, on Linux x86_64, 2027-01-01. Two rounds; in the second nothing could be removed.
 
+Stress test 2027-01-02: one module is enough (`Hasher` takes the place of the second module's type). Independent review: reproduced from the draft alone on 6.5.x and main; nothing left to remove.
+
 ### Upstream draft
 
-**Title:** Assertion "conformances should be in the same module" for SendableMetatype implied twice on a frozen type
+**Comment on swiftlang/swift#92560**
 
-### Description
-A module that gives a `@frozen public enum` of another module a conformance to a protocol refining `SendableMetatype` crashes an assertions compiler, when the type leaves `Sendable` to the compiler.
-
-### Reproduction
-Two files.
-
-`A.swift`:
+The assertion that this pull request replaces in `compareConformances` also fails for valid code. The one typecheck crasher graduated here, `extension Hasher: Sendable {}`, restates a conformance and draws a warning once it compiles. This one has no redundant conformance, so it may be worth adding as a test:
 
 ```swift
-@frozen public enum C {}
-```
-
-`B.swift`:
-
-```swift
-import A
 protocol P: SendableMetatype {}
-extension C: P {}
+extension Hasher: P {}
 ```
 
 ```sh
-swiftc -emit-module A.swift && swiftc -typecheck B.swift -I .
+swiftc r.swift
 ```
 
-### Stack dump
+The main and 6.5.x snapshots of 2026-12-11 (`Swift e1de4d705f1c0d5` and `Swift 76453fdde1c598a`, x86_64 Linux, assertions) abort with
+
 ```
-swift-frontend: swift/lib/AST/ConformanceLookupTable.cpp:779: ConformanceLookupTable::Ordering swift::ConformanceLookupTable::compareConformances(ConformanceEntry *, ConformanceEntry *, bool &): Assertion `lhs->getDeclContext()->getParentModule() == rhs->getDeclContext()->getParentModule() && "conformances should be in the same module"' failed.
-Please submit a bug report (https://swift.org/contributing/#reporting-bugs) and include the crash backtrace.
-Stack dump:
-1.	Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
-2.	Compiling with effective version 5.10
-3.	While evaluating request TypeCheckPrimaryFileRequest(source_file "B.swift")
-4.	While type-checking extension of C (at B.swift:3:1)
-5.	While evaluating request LookupAllConformancesInContextRequest(extension of C@B.swift:3:1)
- #0 0x00005607fbaafbfb llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (<toolchain>/usr/bin/swift-frontend+0x98adbfb)
- #1 0x00005607fbaacae1 llvm::sys::RunSignalHandlers() (<toolchain>/usr/bin/swift-frontend+0x98aaae1)
- #2 0x00005607fbab09ab SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0
- #3 0x00007f02a9845330 (/lib/x86_64-linux-gnu/libc.so.6+0x45330)
- #4 0x00007f02a989e8fc __pthread_kill_implementation ./nptl/pthread_kill.c:44:76
- #5 0x00007f02a989e8fc __pthread_kill_internal ./nptl/pthread_kill.c:78:10
- #6 0x00007f02a989e8fc pthread_kill ./nptl/pthread_kill.c:89:10
- #7 0x00007f02a984527e raise ./signal/../sysdeps/posix/raise.c:27:6
- #8 0x00007f02a98288ff abort ./stdlib/abort.c:81:7
- #9 0x00007f02a982881b _nl_load_domain ./intl/loadmsgcat.c:1177:9
-#10 0x00007f02a983b517 (/lib/x86_64-linux-gnu/libc.so.6+0x3b517)
-#11 0x00005607f536970b (<toolchain>/usr/bin/swift-frontend+0x316770b)
-#12 0x00005607f5367d8b swift::ConformanceLookupTable::resolveConformances(swift::ProtocolDecl*) (<toolchain>/usr/bin/swift-frontend+0x3165d8b)
-#13 0x00005607f536ac18 swift::ConformanceLookupTable::lookupConformances(swift::NominalTypeDecl*, swift::DeclContext*, std::vector<swift::ProtocolConformance*, std::allocator<swift::ProtocolConformance*>>*, llvm::SmallVectorImpl<swift::ConformanceDiagnostic>*) (<toolchain>/usr/bin/swift-frontend+0x3168c18)
-#14 0x00005607f5272273 swift::LookupAllConformancesInContextRequest::evaluate(swift::Evaluator&, swift::IterableDeclContext const*) const (<toolchain>/usr/bin/swift-frontend+0x3070273)
-#15 0x00005607f48f623c swift::SimpleRequest<swift::LookupAllConformancesInContextRequest, std::vector<swift::ProtocolConformance*, std::allocator<swift::ProtocolConformance*>> (swift::IterableDeclContext const*), (swift::RequestFlags)34>::evaluateRequest(swift::LookupAllConformancesInContextRequest const&, swift::Evaluator&) crtstuff.c:0:0
-#16 0x00005607f527dc40 swift::LookupAllConformancesInContextRequest::OutputType swift::Evaluator::getResultUncached<swift::LookupAllConformancesInContextRequest, swift::LookupAllConformancesInContextRequest::OutputType swift::evaluateOrDefault<swift::LookupAllConformancesInContextRequest>(swift::Evaluator&, swift::LookupAllConformancesInContextRequest, swift::LookupAllConformancesInContextRequest::OutputType)::'lambda'()>(swift::LookupAllConformancesInContextRequest const&, swift::LookupAllConformancesInContextRequest::OutputType swift::evaluateOrDefault<swift::LookupAllConformancesInContextRe
-#17 0x00005607f527c84b swift::LookupAllConformancesInContextRequest::OutputType swift::Evaluator::getResultUncached<swift::LookupAllConformancesInContextRequest, swift::LookupAllConformancesInContextRequest::OutputType swift::evaluateOrDefault<swift::LookupAllConformancesInContextRequest>(swift::Evaluator&, swift::LookupAllConformancesInContextRequest, swift::LookupAllConformancesInContextRequest::OutputType)::'lambda'()>(swift::LookupAllConformancesInContextRequest const&, swift::LookupAllConformancesInContextRequest::OutputType swift::evaluateOrDefault<swift::LookupAllConformancesInContextRe
-#18 0x00005607f527c53f swift::LookupAllConformancesInContextRequest::OutputType swift::Evaluator::getResultCached<swift::LookupAllConformancesInContextRequest, swift::LookupAllConformancesInContextRequest::OutputType swift::evaluateOrDefault<swift::LookupAllConformancesInContextRequest>(swift::Evaluator&, swift::LookupAllConformancesInContextRequest, swift::LookupAllConformancesInContextRequest::OutputType)::'lambda'(), (void*)0>(swift::LookupAllConformancesInContextRequest const&, swift::LookupAllConformancesInContextRequest::OutputType swift::evaluateOrDefault<swift::LookupAllConformancesInC
-#19 0x00005607f5271dba swift::IterableDeclContext::getLocalConformances(swift::ConformanceLookupKind) const (<toolchain>/usr/bin/swift-frontend+0x306fdba)
-#20 0x00005607f4842d86 (anonymous namespace)::DeclChecker::visitExtensionDecl(swift::ExtensionDecl*) TypeCheckDeclPrimary.cpp:0:0
-#21 0x00005607f4838044 (anonymous namespace)::DeclChecker::visit(swift::Decl*) TypeCheckDeclPrimary.cpp:0:0
-#22 0x00005607f4837e8c swift::TypeChecker::typeCheckDecl(swift::Decl*) (<toolchain>/usr/bin/swift-frontend+0x2635e8c)
-#23 0x00005607f495d495 swift::TypeCheckPrimaryFileRequest::evaluate(swift::Evaluator&, swift::SourceFile*) const (<toolchain>/usr/bin/swift-frontend+0x275b495)
-#24 0x00005607f4962748 swift::TypeCheckPrimaryFileRequest::OutputType swift::Evaluator::getResultUncached<swift::TypeCheckPrimaryFileRequest, swift::TypeCheckPrimaryFileRequest::OutputType swift::evaluateOrDefault<swift::TypeCheckPrimaryFileRequest>(swift::Evaluator&, swift::TypeCheckPrimaryFileRequest, swift::TypeCheckPrimaryFileRequest::OutputType)::'lambda'()>(swift::TypeCheckPrimaryFileRequest const&, swift::TypeCheckPrimaryFileRequest::OutputType swift::evaluateOrDefault<swift::TypeCheckPrimaryFileRequest>(swift::Evaluator&, swift::TypeCheckPrimaryFileRequest, swift::TypeCheckPrimaryFileR
+Assertion `lhs->getDeclContext()->getParentModule() == rhs->getDeclContext()->getParentModule() && "conformances should be in the same module"' failed.
 ```
 
-### Expected behavior
-Both modules compile.
+`Hasher` is not special: replacing it with an imported `@frozen public struct S {}` from another module fails in the same way. Swift 6.4.4 (no assertions) accepts both without a diagnostic.
 
-### Environment
-```
-Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
-Target: x86_64-unknown-linux-gnu
-Build config: +assertions
-```
-Ubuntu 24.04, x86_64. This is the main snapshot of 2026-12-11.
+I have not built this pull request. That it fixes this case is my reading of the diff: both `SendableMetatype` entries are implied, from different modules, which is what the new branch orders.
 
-### Additional information
-- The stack dump is abridged: it stops after frame #24, the program arguments are left out and paths are shortened.
-- The same on the 6.5.x snapshot of 2026-12-11. Swift 6.4.4 on Linux (no assertions) compiles; the Windows 6.4.4 compiler has assertions and asserts.
-- A `@frozen public struct` does the same. It compiles when `C` states `Sendable`, is not `@frozen`, or the extension states `SendableMetatype`.
+An AI agent drafted this comment and ran the commands in it.
 
 ### Readiness
 
-- [x] The reproduction needs two modules: two files of one or three lines and one command line, with no rule.codes code or third-party package.
+- [x] The reproduction is one file and one command, and uses no rule.codes code or third-party package.
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
 
 ### Filing record
 
-Not filed. A filing needs Coen's explicit yes.
+Not filed.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), failed. As a new issue: an open pull request, swiftlang/swift#92560, already removes the assertion.
+
+Stress test: 2027-01-02, fresh agents of session start-13144-1798894942 (job 13144), passed. The draft as a comment on #92560. Checked against UPSTREAM-PROCEDURE.md and the owner's issue form and contributing guides as they read on 2 January 2027; no swiftlang policy on AI-written reports was found. An open pull request, swiftlang/swift#92560, already removes the assertion, and UPSTREAM-PROCEDURE.md section 3 makes an open duplicate a comment. The comment in Upstream draft was tested by two further fresh agents. If the pull request closes unmerged, a new issue is due.
