@@ -169,8 +169,6 @@ public struct Reduction: Sendable {
 }
 
 final class Results: Sendable {
-    // swift-linter:disable:next lock without reason
-    // REASON: concurrentPerform writes one result per index from many threads at once, in synchronous code; no await.
     private let storage: Mutex<[Bool]>
 
     init(count: Int) { storage = Mutex(Array(repeating: false, count: count)) }

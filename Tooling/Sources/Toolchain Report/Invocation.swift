@@ -114,8 +114,6 @@ extension Invocation {
 }
 
 final class Collected: Sendable {
-    // swift-linter:disable:next lock without reason
-    // REASON: the pipe's readabilityHandler appends from its own queue while the synchronous run() reads; no await.
     private let data = Mutex(Data())
 
     func append(_ chunk: Data) {
