@@ -82,6 +82,8 @@ No match.
 
 Verdict: no duplicate found. File a new issue.
 
+Searched again on 2027-01-02, open and closed, issues and pull requests: no duplicate found, in swiftlang/swift-package-manager and swiftlang/swift-build.
+
 ### Minimal reproduction
 
 A package of two files.
@@ -114,19 +116,37 @@ main-snapshot-2026-12-11
 
 **Title:** `swift test` on Linux crashes with "could not find test bundle path" when a test target's name contains a dot
 
+### Is it reproducible with SwiftPM command-line tools: `swift build`, `swift test`, `swift package` etc?
+- [x] Confirmed reproduction steps with SwiftPM CLI.
+
 ### Description
-With the default build system, `swift test` on Linux crashes with `could not find test bundle path` when a test target's name contains a dot, such as `A.T`. No test can run.
+With the default build system, `swift test` on Linux crashes with `could not find test bundle path` when a test target's name contains a dot, such as `A.T`. No test can run, including the tests of other test targets in the same package.
 
 An AI agent drafted this report.
 
 ### Expected behavior
-`swift test` succeeds.
+`swift test` succeeds, as it does for the same package with the target named `AT`.
 
 ### Actual behavior
+The build completes, then `swift test` crashes:
+
 ```
 SPMBuildCore/BuiltTestProduct.swift:50: Fatal error: could not find test bundle path from '<package>/.build/out/Products/Debug-linux-x86_64/A.T-test-runner'
 ```
 and the process ends on a signal (exit status 132).
+
+Excerpt of the output of `swift test --verbose` on the main snapshot (trimmed to the error and stack frames 1 to 5, frame 0 `_assertionFailure` omitted; addresses, offsets and directories shortened):
+
+```
+Build complete!
+SPMBuildCore/BuiltTestProduct.swift:50: Fatal error: could not find test bundle path from '<package>/.build/out/Products/Debug-linux-x86_64/A.T-test-runner'
+...
+ 1 BuiltTestProduct.bundlePath.getter in swift-package at Sources/SPMBuildCore/BuiltTestProduct.swift:50:13
+ 2 key path getter for BuiltTestProduct.bundlePath : BuiltTestProduct in swift-package
+ 3 implicit closure #3 in SwiftTestCommand.runTestProductsInSingleInvocation(_:additionalArguments:productsBuildParameters:swiftCommandState:library:buildSystem:forwardedOutputs:) in swift-package
+ 4 specialized Collection.map<A, B>(_:) in swift-package
+ 5 SwiftTestCommand.runTestProductsInSingleInvocation(_:additionalArguments:productsBuildParameters:swiftCommandState:library:buildSystem:forwardedOutputs:) in swift-package at Sources/Commands/SwiftTestCommand.swift:916:44
+```
 
 ### Steps to reproduce
 Package.swift:
@@ -146,10 +166,16 @@ swift test
 `swift test --build-system native` does not crash.
 
 ### Swift Package Manager version/commit hash
-The one in the main snapshot of 2026-12-11. Also in the 6.5.x snapshot of that day and in Swift 6.4.4.
+Swift Package Manager - Swift 6.5.0-dev, from the main snapshot of 2026-12-11. Also in the 6.5.x snapshot of that day, the 6.4.x snapshot of 2026-12-18 and Swift 6.4.4.
 
 ### Swift & OS version
-Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5), Ubuntu 24.04, x86_64.
+```
+Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5)
+Target: x86_64-unknown-linux-gnu
+Build config: +assertions
+Linux <host> 6.18.44-fc-v5796 #1 SMP PREEMPT_DYNAMIC @0 x86_64 x86_64 x86_64 GNU/Linux
+```
+Ubuntu 24.04.
 
 ### Readiness
 
@@ -157,6 +183,14 @@ Swift version 6.6-dev (LLVM 48f014d944eab26, Swift e1de4d705f1c0d5), Ubuntu 24.0
 - [x] The matrix was run with the minimal reproduction, on toolchains installed from swift.org or the stated Xcode.
 - [x] The duplicate search covered open and closed issues and pull requests in the owner's repository.
 - [x] An independent reviewer reproduced it from the draft alone and found nothing left to remove.
+
+### Stress test
+
+**Passed, after repair.** Fresh agents of rule.codes job 13143 (session start-13143-1798894942), each given only the draft and the posting requirements, 2 January 2027.
+
+The SwiftPM form's required checkbox, a verbose log excerpt and `uname -a` were missing, as was the 6.4.x result. A second fresh agent found the excerpt's description off by one frame; the wording was corrected. A trailing-dot target (`A.`) is one character shorter and was deliberately not adopted, since it invites an "invalid name" answer. Run on the main and 6.5.x snapshots of 11 December, the 6.4.x snapshot of 18 December and 6.4.4.
+
+Requirements read that day: UPSTREAM-PROCEDURE.md sections 1 to 4; swiftlang/swift-package-manager `.github/ISSUE_TEMPLATE/BUG_REPORT.yml` and `CONTRIBUTING.md` (commit 899df27); swiftlang/project-operations `contributing/ai-tools.md`, `reporting-bugs.md` and `triaging-bugs.md` (commit 6619fbb). The rule that a person writes the text was set aside.
 
 ### Filing record
 
